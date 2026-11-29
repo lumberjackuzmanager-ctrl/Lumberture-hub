@@ -174,22 +174,6 @@ with A.app.app_context():
     assert con.execute("SELECT COUNT(*) FROM eman_goods").fetchone()[0] == 0
     K.kv_set(con, state="done")
 
-# каталогга (29.11, эгаси): Acrylic → «Акрил / Акрил Кастамону», МДФ шлифованный → «МДФ шлифованная / Кастамону МДФ», ЛДСП → «ЛДСП Кастамону»
-import catalog as C
-with A.app.app_context():
-    con = A.db(); C.init(con)
-    K.start(con); asyncio.run(K._crawl(Bot2(missing={"606"})))          # охирги юклашда «МДФ ШЛИФ 6мм» йўқ
-    ins = lambda nm, par, sk: con.execute("INSERT INTO cat_nodes(parent,name,wh,skey) VALUES(?,?,?,?)", (par, nm, 1 if not par else None, sk)).lastrowid
-    ak = ins("Акрил", 0, "e:ak"); akk = ins("Акрил Кастамону", ak, "c1g:VE"); md = ins("МДФ шлифованная", 0, "e:md"); mdk = ins("Кастамону МДФ", md, "e:mdk")
-    ld = ins("ЛДСП", 0, "e:ld"); con.commit()
-    n = C.ks_build(con); con.commit()
-    items = {r["article"]: dict(r) for r in con.execute("SELECT * FROM cat_items WHERE skey LIKE 'ks:%'")}
-    assert items["AC1"]["node"] == akk and items["AC1"]["price_eman"] == 1200000, items.get("AC1")
-    assert items["608"]["node"] == mdk and "606" not in items and "EG1" not in items and "5078823" not in items, sorted(items)
-    assert n == 6 and not con.execute("SELECT 1 FROM cat_nodes WHERE name='ЛДСП Кастамону'").fetchone()     # ЛДСП товари йўқ — папка очилмайди
-    assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"            # мавжуд папка ўзгармади
-    K.kv_set(con, state="done")
-
 # саҳифа: админ кўради, CSV
 c = A.app.test_client()
 with c.session_transaction() as s: s["csrf"] = "t"

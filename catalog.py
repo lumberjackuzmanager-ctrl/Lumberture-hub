@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "25"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "24"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -444,45 +444,6 @@ def _cur(v):
     return 2 if ("$" in v or "у.е" in v or "usd" in v or "долл" in v) else 1
 
 
-KS_MAP = [(re.compile(r"^(acrylic|acrymatt)$", re.I), "Акрил", "Акрил Кастамону", "ks:akril"),
-          (re.compile(r"^mdf\s*→\s*мдф\s+шлифован", re.I), "МДФ шлифованная", "Кастамону МДФ", "ks:mdf"),
-          (re.compile(r"^лдсп(\s|$)", re.I), "ЛДСП", "ЛДСП Кастамону", "ks:ldsp")]
-
-
-def ks_build(con):
-    """Кастамону бот товарлари (ks_goods) -> каталог. skey «ks:<артикул>»; ботда йўқолганлари (охирги тугаган юклашда йўқ) — қўшилмайди."""
-    try:
-        kv = dict(con.execute("SELECT key, value FROM ks_kv").fetchall())
-        rows = con.execute("SELECT g.title, g.article, g.price, g.cur, g.unit, g.sort, g.run, n.path, n.sort AS nsort FROM ks_goods g "
-                           "JOIN ks_nodes n ON n.id=g.node ORDER BY n.sort, g.sort, g.id").fetchall()
-    except Exception:
-        return 0
-    run = int(kv.get("run") or 0)
-    keep = run if kv.get("state") == "done" else run - 1        # юклаш давом этаётган бўлса — олдингиси ҳам (ҳали қайта ўқилмаганлар)
-    n = 0
-    for rx, top_name, child_name, nkey in KS_MAP:
-        part = [r for r in rows if rx.search((r["path"] or "").strip()) and (r["run"] or 0) >= keep]
-        if not part:
-            continue
-        top = con.execute("SELECT id FROM cat_nodes WHERE parent=0 AND svc=0 AND deleted=0 AND name=? ORDER BY (skey LIKE 'e:%') DESC LIMIT 1",
-                          (top_name,)).fetchone()
-        if not top:
-            continue
-        ch = con.execute("SELECT id, skey FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY (skey LIKE 'ks:%'), id LIMIT 1",
-                         (top["id"], child_name)).fetchone()
-        if ch and not (ch["skey"] or "").startswith("ks:"):
-            cid = ch["id"]                                       # мавжуд папка (Eman/1С) — ўзгартирилмайди, товарлар ичига қўшилади
-        else:
-            cid = _node(con, nkey, child_name, top["id"], 9000, None, 0)
-        for i, r in enumerate(part):
-            art = (r["article"] or "").strip()
-            som = (r["cur"] or "").strip().casefold().startswith("сум") or (r["cur"] or "").strip().casefold().startswith("so")
-            _item(con, "ks:" + art, cid, (r["title"] or "").strip(), article=art, unit=(r["unit"] or "шт"), cur=1,
-                  price_eman=(r["price"] if (r["price"] and som) else None), svc=0, kind="good", sort=100000 + (r["nsort"] or 0) * 1000 + i)
-            n += 1
-    return n
-
-
 def build(con):
     """Каталогни Eman ва 1С'дан янгилаш (қўлда ўзгартирилганлар сақланади, ўчирилмайди). -> статистика"""
     init(con)
@@ -624,11 +585,6 @@ def build(con):
             if _SKIP.search((t["name"] or "").strip()):
                 continue
             emirror(t, 0, wh_for(t["name"]), [])
-
-    # ---------- 3к) Кастамону (@ksgroup_agent_bot, ksgroup.py — Eman'дан алоҳида): эгаси 29.11 — Acrylic/Acrymatt → «Акрил / Акрил
-    #   Кастамону», «МДФ шлифованный» → «МДФ шлифованная / Кастамону МДФ», ЛДСП → янги «ЛДСП / ЛДСП Кастамону». Нарх — ботдаги (сўм),
-    #   сотувда Eman каби бугунги курсда $ (mirror). Ботда нархи йўқ товарлар (ЛДСП) — нархи қўлда/переоценка.
-    st["ks"] = ks_build(con)
 
     # ---------- 3а) Эконом ва Craftwood (ЛДСП, ЛМДФ) — Eman'дан эмас, 1С'дан (эгаси, 24.10): Eman «Эконом ЛДСП/ЛМДФ» (ичидаги Craftwood
     #   ҳам) ўчирилади; 1С «ЛМДФ Эконом» ва «ЛМДФ Крафтвуд» ЛМДФ ичига кўчади; ЛДСП ичида — худди шу рўйхат, номида «ЛМДФ» ўрнига «ЛДСП»
@@ -1263,11 +1219,6 @@ def register(app_module):
                 init(c2)
                 g = lambda k: (c2.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone() or [""])[0] or ""
                 fin = (c2.execute("SELECT value FROM eman_kv WHERE key='finished'").fetchone() or [""])[0] or ""
-                try:                                          # Кастамону юклаш тугаса ҳам (ksgroup.py)
-                    kfin = (c2.execute("SELECT value FROM ks_kv WHERE key='finished'").fetchone() or [""])[0] or ""
-                except Exception:
-                    kfin = ""
-                fin = max(fin, kfin)
                 built = g("cat_built")
                 if not built or (fin and fin > built) or g("cat_ver") != CAT_VER:
                     build(c2)
