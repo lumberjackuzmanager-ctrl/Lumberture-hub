@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "26"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "27"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -446,6 +446,7 @@ def _cur(v):
 
 KS_GROUPS = ("Evogloss", "Evosoft", "Acrylic", "Acrymatt")        # бот гуруҳлари (ks_nodes.path) — тартиби шундай
 KS_TOP, KS_CHILD = "Акрил", "Акрил Кастамону"
+KS_SKIP = re.compile(r"веер|образц|демонстрац", re.I)              # 29.11 (эгаси): «образец керак эмас» — намуна тўплами сотилмайди
 
 
 def ks_thick(thick, title):
@@ -474,7 +475,8 @@ def ks_build(con):
     base = ch["id"] if ch and not (ch["skey"] or "").startswith("ks:") else _node(con, "ks:akril", KS_CHILD, top["id"], 9000, None, 0)
     n = 0
     for gi, grp in enumerate(KS_GROUPS):
-        part = [r for r in rows if (r["path"] or "").strip().casefold() == grp.casefold() and (r["run"] or 0) >= keep]
+        part = [r for r in rows if (r["path"] or "").strip().casefold() == grp.casefold() and (r["run"] or 0) >= keep
+                and not KS_SKIP.search(r["title"] or "")]
         if not part:
             continue
         gid = _node(con, "ks:g:" + grp, grp, base, 9000 + gi, None, 0)

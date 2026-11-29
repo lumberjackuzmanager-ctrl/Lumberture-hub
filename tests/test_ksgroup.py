@@ -95,7 +95,8 @@ VIEW = {b"cat": ("📒 КАТАЛОГ", [[cb("📁 MDF", b"b:0")], [cb("📁 Evo
         b"t:1:0": ("📁 Evogloss › Evogloss\n📏 Выберите толщину:", [[sw("📋 Все толщины", "Evogloss")], [HOME, BACK(b"cat")]])}
 ITEMS = {"МДФ ламинированный": [("МДФ ЛАМ (FM) 06X2070X2800 ОС БМ", "5078823", 376, 373900), ("❌ МДФ ЛАМ (FM) 06X2070X2800 ОС БМ (2 СОРТ)", "5078823(2 сорт)", 434, 250000)],
          "МДФ шлифованный": [(f"МДФ ШЛИФ {t}мм", f"60{t}", 500 + t, 200000 + t * 1000) for t in (6, 8, 10, 16, 18, 22)],
-         "Evogloss": [("Evogloss белый 18мм", "EG1", 700, 900000), ("D.300.W01Орех", "D.300.W01", 212, None)], "Acrylic": [("Acrylic 18мм", "AC1", 800, 1200000)]}
+         "Evogloss": [("Evogloss белый 18мм", "EG1", 700, 900000), ("D.300.W01Орех", "D.300.W01", 212, None),
+                      ("Веер с образцами EVOGLOSS. Демонстрационный набор…", "VEER1", 213, 72400)], "Acrylic": [("Acrylic 18мм", "AC1", 800, 1200000)]}
 CARDS = {f"/{c}": (n, a, p) for v in ITEMS.values() for n, a, c, p in v}
 class Bot2:
     def __init__(self, missing=()): self.msgs, self.n, self.sent, self.bad, self.missing = [], 0, [], 0, set(missing)
@@ -146,7 +147,7 @@ with A.app.app_context():
     st = K.status(con)
     assert st["state"] == "done" and not st["err"], st
     assert b2.bad == 0, b2.bad                                           # кўринмаган тугма босилмади
-    assert st["leaves"] == 4 and st["goods"] == 11 and st["priced"] == 10 and st["noprice"] == 1, st
+    assert st["leaves"] == 4 and st["goods"] == 12 and st["priced"] == 11 and st["noprice"] == 1, st
     g3 = dict(con.execute("SELECT * FROM ks_goods WHERE article='D.300.W01'").fetchone())
     assert g3["ok"] == 1 and g3["price"] is None and "2 шт" in g3["stock"], g3     # «Все толщины» — қалинлик тугмалари алоҳида олинмади
     assert b2.sent.count("/start") == 1, b2.sent
@@ -159,8 +160,8 @@ with A.app.app_context():
     # иккинчи юклаш: ботда йўқолган товар — «Нет в боте», ўчирилмайди
     K.start(con); asyncio.run(K._crawl(Bot2(missing={"EG1"})))
     rs = K.rows(con)
-    assert len(rs) == 11 and [r["gone"] for r in rs if r["article"] == "EG1"] == [True] and sum(r["gone"] for r in rs) == 1
-    assert len(K.rows(con, folder="MDF")) == 8 and len(K.rows(con, q="evogloss")) == 1
+    assert len(rs) == 12 and [r["gone"] for r in rs if r["article"] == "EG1"] == [True] and sum(r["gone"] for r in rs) == 1
+    assert len(K.rows(con, folder="MDF")) == 8 and len(K.rows(con, q="evogloss")) == 2
     # тўхтатиш
     K.start(con); K.kv_set(con, stop=1); asyncio.run(K._crawl(Bot2()))
     assert K.status(con)["state"] == "stopped"
@@ -186,7 +187,7 @@ with A.app.app_context():
     path = lambda nid: (lambda r: (path(r["parent"]) + " / " if r["parent"] else "") + r["name"])(con.execute("SELECT parent, name FROM cat_nodes WHERE id=?", (nid,)).fetchone())
     assert path(items["AC1"]["node"]) == "Акрил / Акрил Кастамону / Acrylic / 6мм" and items["AC1"]["price_eman"] == 1200000, path(items["AC1"]["node"])
     assert path(items["D.300.W01"]["node"]) == "Акрил / Акрил Кастамону / Evogloss" and items["D.300.W01"]["price_eman"] is None   # қалинлиги йўқ — гуруҳ папкасида
-    assert "EG1" not in items and "608" not in items and "5078823" not in items and n == 2, sorted(items)     # йўқолган, МДФ — каталогга тушмайди
+    assert "EG1" not in items and "608" not in items and "5078823" not in items and "VEER1" not in items and n == 2, sorted(items)   # намуна — йўқ     # йўқолган, МДФ — каталогга тушмайди
     assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"
     assert C.ks_thick("", "МДФ EVOGLOSS 18x1220x2800 Р729") == "18" and C.ks_thick("10 мм", "") == "10" and C.ks_thick("", "Веер с образцами") == ""
     K.kv_set(con, state="done")
