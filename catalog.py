@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "27"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "28"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -444,8 +444,15 @@ def _cur(v):
     return 2 if ("$" in v or "у.е" in v or "usd" in v or "долл" in v) else 1
 
 
-KS_GROUPS = ("Evogloss", "Evosoft", "Acrylic", "Acrymatt")        # бот гуруҳлари (ks_nodes.path) — тартиби шундай
-KS_TOP, KS_CHILD = "Акрил", "Акрил Кастамону"
+# Кастамону бот гуруҳлари (ks_nodes.path) -> каталог. (гуруҳ, юқори папка, ички папка, ички папка skey (янги очилса), ичида гуруҳ папкаси,
+# қалинлик папкалари). Эгаси 29.11: Evogloss/Evosoft/Acrylic/Acrymatt — «Акрил / Акрил Кастамону / <гуруҳ> / <N>мм»;
+# МДФ шлифованный (голый) — «МДФ шлифованная / Кастамону МДФ»; МДФ ламинированный (1 томонли) — янги «ЛМДФ / Кастамону ЛМДФ».
+KS_PLACES = [("Evogloss", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
+             ("Evosoft", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
+             ("Acrylic", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
+             ("Acrymatt", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
+             ("MDF → МДФ шлифованный", "МДФ шлифованная", "Кастамону МДФ", "ks:mdf", False, False),
+             ("MDF → МДФ ламинированный", "ЛМДФ", "Кастамону ЛМДФ", "ks:lmdf", False, False)]
 KS_SKIP = re.compile(r"веер|образц|демонстрац", re.I)              # 29.11 (эгаси): «образец керак эмас» — намуна тўплами сотилмайди
 
 
@@ -456,8 +463,8 @@ def ks_thick(thick, title):
 
 
 def ks_build(con):
-    """Кастамону бот товарлари (ks_goods) -> каталог «Акрил / Акрил Кастамону / <гуруҳ> / <қалинлик>мм». skey: папка «ks:g:<гуруҳ>[|<қалинлик>]»,
-    товар «ks:<артикул>». Ботда йўқолганлари (охирги тугаган юклашда йўқ) қўшилмайди. Мавжуд «Акрил Кастамону» папкаси ўзгартирилмайди."""
+    """Кастамону бот товарлари (ks_goods) -> каталог (KS_PLACES). skey: папка «ks:g:<гуруҳ>[|<қалинлик>]», товар «ks:<артикул>».
+    Ботда йўқолганлари (охирги тугаган юклашда йўқ) қўшилмайди. Мавжуд (Eman/1С) папкалар ўзгартирилмайди — товарлар ичига қўшилади."""
     try:
         kv = dict(con.execute("SELECT key, value FROM ks_kv").fetchall())
         rows = con.execute("SELECT g.title, g.article, g.price, g.cur, g.unit, g.thick, g.sort, g.run, n.path FROM ks_goods g "
@@ -466,23 +473,24 @@ def ks_build(con):
         return 0
     run = int(kv.get("run") or 0)
     keep = run if kv.get("state") == "done" else run - 1        # юклаш давом этаётган бўлса — олдингиси ҳам
-    top = con.execute("SELECT id FROM cat_nodes WHERE parent=0 AND svc=0 AND deleted=0 AND name=? ORDER BY (skey LIKE 'e:%') DESC LIMIT 1",
-                      (KS_TOP,)).fetchone()
-    if not top:
-        return 0
-    ch = con.execute("SELECT id, skey FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY (skey LIKE 'ks:%'), id LIMIT 1",
-                     (top["id"], KS_CHILD)).fetchone()
-    base = ch["id"] if ch and not (ch["skey"] or "").startswith("ks:") else _node(con, "ks:akril", KS_CHILD, top["id"], 9000, None, 0)
     n = 0
-    for gi, grp in enumerate(KS_GROUPS):
+    for gi, (grp, top_name, child_name, ckey, own, by_th) in enumerate(KS_PLACES):
         part = [r for r in rows if (r["path"] or "").strip().casefold() == grp.casefold() and (r["run"] or 0) >= keep
                 and not KS_SKIP.search(r["title"] or "")]
         if not part:
             continue
-        gid = _node(con, "ks:g:" + grp, grp, base, 9000 + gi, None, 0)
+        top = con.execute("SELECT id FROM cat_nodes WHERE parent=0 AND svc=0 AND deleted=0 AND name=? ORDER BY (skey LIKE 'e:%') DESC LIMIT 1",
+                          (top_name,)).fetchone()
+        if not top:
+            continue
+        ch = con.execute("SELECT id, skey FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY (skey LIKE 'ks:%'), id LIMIT 1",
+                         (top["id"], child_name)).fetchone()
+        base = ch["id"] if ch and not (ch["skey"] or "").startswith("ks:") else _node(con, ckey, child_name, top["id"], 9000, None, 0)
+        gname = grp.split("→")[-1].strip()
+        gid = _node(con, "ks:g:" + gname, gname, base, 9000 + gi, None, 0) if own else base
         for i, r in enumerate(part):
-            th = ks_thick(r["thick"], r["title"])
-            nid = _node(con, f"ks:g:{grp}|{th}", f"{th}мм", gid, int(float(th) * 10), None, 0) if th else gid
+            th = ks_thick(r["thick"], r["title"]) if by_th else ""
+            nid = _node(con, f"ks:g:{gname}|{th}", f"{th}мм", gid, int(float(th) * 10), None, 0) if th else gid
             art = (r["article"] or "").strip()
             cur = (r["cur"] or "").strip().casefold()
             _item(con, "ks:" + art, nid, (r["title"] or "").strip(), article=art, unit=(r["unit"] or "шт"), cur=1,
