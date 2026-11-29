@@ -10,7 +10,7 @@
   {% set S = {'tree':'папкалар ўқилмоқда','goods':'товар ва нархлар ўқилмоқда','done':'юклаб бўлинди','stopped':'тўхтатилган'} %}
   <b>Ҳолат:</b> {{ S.get(st.state, st.state or '—')|tr }}{% if st.running %} <span class="tag ok">ишламоқда</span>{% endif %}{% if st.msg %} — {{ st.msg|tr }}{% endif %}
   {% if st.resume_txt %}<span class="muted">({{ st.resume_txt }})</span>{% endif %}
-  {% if st.run %}<br>Группы: {{ st.leaves - st.leaves_left }}/{{ st.leaves }} · товаров: {{ st.goods }}, с ценой: {{ st.priced }}
+  {% if st.run %}<br>Группы: {{ st.leaves - st.leaves_left }}/{{ st.leaves }} · товаров: {{ st.goods }}, с ценой: {{ st.priced }}{% if st.noprice %}, в боте без цены: {{ st.noprice }}{% endif %}
   · {{ st.started }}{% if st.finished %} — {{ st.finished }}{% endif %}{% endif %}
   {% if st.err %}<br><span class="neg">Хато: {{ st.err }}</span>{% endif %}
   <br><span class="muted">Источник — Telegram-бот @ksgroup_agent_bot, цены обновляются каждый день утром. Отдельно от каталога Eman; в продажу не попадает.</span>
@@ -24,7 +24,7 @@
   {% if rows %}<table class="ktab"><thead><tr><th>Папка</th><th>Товар</th><th>Артикул</th><th>Толщина</th><th class="r">Цена</th><th>Наличие</th><th>Обновлено</th></tr></thead><tbody>
   {% for g in rows %}<tr{% if g.gone %} class="muted"{% endif %}><td class="small muted">{{ g.path or '' }}</td>
     <td>{{ g.title }}{% if g.gone %} <span class="tag">Нет в боте</span>{% endif %}</td><td class="nowrap">{{ g.article }}</td><td class="nowrap">{{ g.thick }}</td>
-    <td class="r nowrap">{% if g.price is not none %}<b>{{ g.price|money }}</b> <span class="small muted">{{ g.cur }}/{{ g.unit }}</span>{% else %}<span class="muted">…</span>{% endif %}</td>
+    <td class="r nowrap">{% if g.price is not none %}<b>{{ g.price|money }}</b> <span class="small muted">{{ g.cur }}/{{ g.unit }}</span>{% elif g.ok %}<span class="muted small">в боте без цены</span>{% else %}<span class="muted">…</span>{% endif %}</td>
     <td class="small">{{ g.stock }}</td><td class="small muted nowrap">{{ (g.price_at or '')[:16] }}</td></tr>{% endfor %}
   </tbody></table>{% else %}<p class="muted">Пока не загружено.</p>{% endif %}
 </div>

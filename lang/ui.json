@@ -22274,5 +22274,15 @@
   "en": "stopped with an error",
   "ru": "остановлено с ошибкой",
   "uz": "xato bilan toʻxtadi"
+ },
+ ", в боте без цены:": {
+  "en": ", no price in the bot:",
+  "ru": ", в боте без цены:",
+  "uz": ", botda narxsiz:"
+ },
+ "в боте без цены": {
+  "en": "no price in the bot",
+  "ru": "в боте без цены",
+  "uz": "botda narxsiz"
  }
 }

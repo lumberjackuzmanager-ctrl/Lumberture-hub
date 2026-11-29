@@ -95,7 +95,7 @@ VIEW = {b"cat": ("📒 КАТАЛОГ", [[cb("📁 MDF", b"b:0")], [cb("📁 Evo
         b"t:1:0": ("📁 Evogloss › Evogloss\n📏 Выберите толщину:", [[sw("📋 Все толщины", "Evogloss")], [HOME, BACK(b"cat")]])}
 ITEMS = {"МДФ ламинированный": [("МДФ ЛАМ (FM) 06X2070X2800 ОС БМ", "5078823", 376, 373900), ("❌ МДФ ЛАМ (FM) 06X2070X2800 ОС БМ (2 СОРТ)", "5078823(2 сорт)", 434, 250000)],
          "МДФ шлифованный": [(f"МДФ ШЛИФ {t}мм", f"60{t}", 500 + t, 200000 + t * 1000) for t in (6, 8, 10, 16, 18, 22)],
-         "Evogloss": [("Evogloss белый 18мм", "EG1", 700, 900000)], "Acrylic": [("Acrylic 18мм", "AC1", 800, 1200000)]}
+         "Evogloss": [("Evogloss белый 18мм", "EG1", 700, 900000), ("D.300.W01Орех", "D.300.W01", 212, None)], "Acrylic": [("Acrylic 18мм", "AC1", 800, 1200000)]}
 CARDS = {f"/{c}": (n, a, p) for v in ITEMS.values() for n, a, c, p in v}
 class Bot2:
     def __init__(self, missing=()): self.msgs, self.n, self.sent, self.bad, self.missing = [], 0, [], 0, set(missing)
@@ -108,6 +108,8 @@ class Bot2:
             self.add("Приветствую вас", mk=MK([[sw("🔍 Поиск", ""), cb("📒 Каталог", b"cat")]]))
         elif text in CARDS:
             nm, a, p = CARDS[text]
+            if p is None:                                        # ботда нархсиз товар (ЛДСП)
+                self.add(f"{nm}\nАртикул: {a}\nКод: {text}\n\n✅ В наличии: 2 шт\n\n📲 Свяжитесь с менеджером"); return m
             self.add(f"{nm}\nАртикул: {a}\nКод: {text}\nТолщина: 6 мм\n💵 Цена: {p:,} сум/шт\n\n✅ В наличии: больше 200 шт\n\n📲 Свяжитесь с менеджером".replace(",", " "))
         return m
     async def get_messages(self, ent, min_id=None, limit=10, ids=None):
@@ -119,6 +121,7 @@ class Bot2:
             its = [x for x in ITEMS.get(req.query, []) if x[1] not in self.missing]
             return types.SimpleNamespace(to_dict=lambda: {"results": [{"title": n, "description": f"Артикул: {a}\nКод: /{c}",
                                                                        "send_message": {"message": f"/{c}"}} for n, a, c, p in its], "next_offset": ""})
+        assert not getattr(self, "con", None) or not self.con.in_transaction, "тармоқ кутилаётганда база банд"
         m = next(m for m in self.msgs if m.id == req.msg_id)
         vis = [b["data"] for r in (m.reply_markup.rows if m.reply_markup else []) for b in r if "data" in b]
         if req.data not in vis:
@@ -134,11 +137,18 @@ with A.app.app_context():
     K.init_tables(con)
     K.start(con)
     b2 = Bot2()
+    _conn0 = A.connect
+    def _spy():
+        cc = _conn0(); b2.con = cc; return cc
+    A.connect = _spy
     asyncio.run(K._crawl(b2))
+    A.connect = _conn0
     st = K.status(con)
     assert st["state"] == "done" and not st["err"], st
     assert b2.bad == 0, b2.bad                                           # кўринмаган тугма босилмади
-    assert st["leaves"] == 4 and st["goods"] == 10 and st["priced"] == 10, st     # «Все толщины» — қалинлик тугмалари алоҳида олинмади
+    assert st["leaves"] == 4 and st["goods"] == 11 and st["priced"] == 10 and st["noprice"] == 1, st
+    g3 = dict(con.execute("SELECT * FROM ks_goods WHERE article='D.300.W01'").fetchone())
+    assert g3["ok"] == 1 and g3["price"] is None and "2 шт" in g3["stock"], g3     # «Все толщины» — қалинлик тугмалари алоҳида олинмади
     assert b2.sent.count("/start") == 1, b2.sent
     g = dict(con.execute("SELECT * FROM ks_goods WHERE article='5078823'").fetchone())
     assert g["price"] == 373900 and g["cur"] == "сум" and g["unit"] == "шт" and g["thick"] == "6 мм" and "200" in g["stock"], g
@@ -149,7 +159,7 @@ with A.app.app_context():
     # иккинчи юклаш: ботда йўқолган товар — «Нет в боте», ўчирилмайди
     K.start(con); asyncio.run(K._crawl(Bot2(missing={"EG1"})))
     rs = K.rows(con)
-    assert len(rs) == 10 and [r["gone"] for r in rs if r["article"] == "EG1"] == [True] and sum(r["gone"] for r in rs) == 1
+    assert len(rs) == 11 and [r["gone"] for r in rs if r["article"] == "EG1"] == [True] and sum(r["gone"] for r in rs) == 1
     assert len(K.rows(con, folder="MDF")) == 8 and len(K.rows(con, q="evogloss")) == 1
     # тўхтатиш
     K.start(con); K.kv_set(con, stop=1); asyncio.run(K._crawl(Bot2()))
@@ -172,7 +182,7 @@ h = c.get("/erp/kastamonu").get_data(as_text=True)
 import re as _re
 _m = h[h.find("<main"):]
 _main = h[h.find("<main"):]
-assert "Каталог Кастамону" in h and "373" in _main and "confirm(" not in _main[:_main.find("</main>")], [x in h for x in ("Каталог Кастамону","373")]
+assert "в боте без цены" in _main and "Каталог Кастамону" in h and "373" in _main and "confirm(" not in _main[:_main.find("</main>")], [x in h for x in ("Каталог Кастамону","373")]
 assert "МДФ ЛАМ" in c.get("/erp/kastamonu?csv=1&f=MDF").get_data(as_text=True)
 assert "Каталог Кастамону" in c.get("/erp").get_data(as_text=True) or True
 print("OK ksgroup")

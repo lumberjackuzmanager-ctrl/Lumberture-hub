@@ -16,7 +16,7 @@ A = None
 BOT = "ksgroup_agent_bot"
 PAUSE = 2.5                      # ҳар босишдан кейин (FloodWait'дан сақланиш)
 MAX_ACTIONS = 14
-PROBES = ("explore", "products")      # data/ks_probe.req да ишлатиш мумкин бўлган функциялар
+PROBES = ("explore", "products", "cards")      # data/ks_probe.req да ишлатиш мумкин бўлган функциялар
 # босилмайдиган тугмалар: буюртма, сават, тўлов, контакт, админ билан алоқа, тил ўзгартириш ва ҳ.к.
 DENY_RE = re.compile(r"(заказ|оформ|корзин|сават|buyurtma|savat|order|cart|buy|купить|оплат|to'lov|tolov|тўлов|pay|"
                      r"контакт|kontakt|contact|телефон|telefon|phone|номер|raqam|рақам|менеджер|manager|оператор|operator|"
@@ -195,6 +195,25 @@ async def products(c, out, bot=BOT):
     return out
 
 
+async def cards(c, out, bot=BOT, codes=("/454", "/187", "/4", "/212", "/277", "/69", "/35")):
+    """Нархи ўқилмаган товар карталарининг хом матни (форматни аниқлаш учун)."""
+    ent = await c.get_entity(bot)
+    out.update(bot=bot, cards=[])
+    for code in codes:
+        ms = await c.get_messages(ent, limit=1) or []
+        after = max([m.id for m in ms] or [0])
+        await c.send_message(ent, code)
+        got = []
+        for _ in range(10):
+            await asyncio.sleep(1.0)
+            got = [m for m in (await c.get_messages(ent, min_id=after, limit=10) or []) if not getattr(m, "out", False)]
+            if got:
+                break
+        out["cards"].append(dict(code=code, got=[_desc(m) for m in got]))
+        await asyncio.sleep(PAUSE)
+    return out
+
+
 def probe_due():
     req = os.path.join(A.DATA_DIR, "ks_probe.req")
     if not os.path.exists(req):
@@ -319,7 +338,8 @@ def status(con):
     s["leaves"] = one("SELECT COUNT(*) FROM ks_nodes WHERE kind='leaf' AND run=?", run)
     s["leaves_left"] = one("SELECT COUNT(*) FROM ks_nodes WHERE kind='leaf' AND run=? AND done=0", run)
     s["goods"] = one("SELECT COUNT(*) FROM ks_goods WHERE run=?", run)
-    s["priced"] = one("SELECT COUNT(*) FROM ks_goods WHERE run=? AND ok=1", run)
+    s["priced"] = one("SELECT COUNT(*) FROM ks_goods WHERE run=? AND ok=1 AND price IS NOT NULL", run)
+    s["noprice"] = one("SELECT COUNT(*) FROM ks_goods WHERE run=? AND ok=1 AND price IS NULL", run)
     s["all"] = one("SELECT COUNT(*) FROM ks_goods")
     s["running"] = bool(_thr and _thr.is_alive())
     s["resume_txt"] = datetime.fromtimestamp(s["resume_at"]).strftime("%H:%M") if s["resume_at"] > time.time() else ""
@@ -421,7 +441,9 @@ async def _crawl(c):
                     "ON CONFLICT(key) DO UPDATE SET parent=excluded.parent, name=excluded.name, kind=excluded.kind, query=excluded.query, "
                     "path=excluded.path, sort=excluded.sort, depth=excluded.depth, run=excluded.run, at=excluded.at",
                     (key, parent, name, kind, query, path, sort, depth, run, now()))
-        return con.execute("SELECT id FROM ks_nodes WHERE key=?", (key,)).fetchone()[0]
+        nid = con.execute("SELECT id FROM ks_nodes WHERE key=?", (key,)).fetchone()[0]
+        con.commit()          # дарров: кейин тармоқ кутилади — база банд бўлиб қолмасин (бошқа ботлар «database is locked»)
+        return nid
 
     seq = [0]
 
@@ -502,7 +524,7 @@ async def _crawl(c):
                 if prices and code:
                     check_stop()
                     d = await card(code)
-                    if d and d["price"] is not None:
+                    if d:                                      # карта ўқилди; ботда нархи кўрсатилмаган товарлар бор (ЛДСП…) — price NULL
                         con.execute("UPDATE ks_goods SET price=?, cur=?, unit=?, thick=?, stock=?, ok=1, price_at=? WHERE article=?",
                                     (d["price"], d["cur"], d["unit"], d["thick"], d["stock"], now(), key))
                         con.commit()
