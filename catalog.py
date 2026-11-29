@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "28"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "29"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -446,13 +446,23 @@ def _cur(v):
 
 # Кастамону бот гуруҳлари (ks_nodes.path) -> каталог. (гуруҳ, юқори папка, ички папка, ички папка skey (янги очилса), ичида гуруҳ папкаси,
 # қалинлик папкалари). Эгаси 29.11: Evogloss/Evosoft/Acrylic/Acrymatt — «Акрил / Акрил Кастамону / <гуруҳ> / <N>мм»;
-# МДФ шлифованный (голый) — «МДФ шлифованная / Кастамону МДФ»; МДФ ламинированный (1 томонли) — янги «ЛМДФ / Кастамону ЛМДФ».
+# МДФ шлифованный (голый) — «МДФ шлифованная / Кастамону МДФ / Кастамону МДФ 2800*2070» (эски товарлар ёнида; 29.11 кечқурун);
+# МДФ ламинированный (1 томонли) — янги «ЛМДФ / Кастамону ЛМДФ». 7-майдон (ихтиёрий) — ички папка ичидаги мавжуд папка номи.
 KS_PLACES = [("Evogloss", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
              ("Evosoft", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
              ("Acrylic", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
              ("Acrymatt", "Акрил", "Акрил Кастамону", "ks:akril", True, True),
-             ("MDF → МДФ шлифованный", "МДФ шлифованная", "Кастамону МДФ", "ks:mdf", False, False),
+             ("MDF → МДФ шлифованный", "МДФ шлифованная", "Кастамону МДФ", "ks:mdf", False, False, "Кастамону МДФ 2800*2070"),
              ("MDF → МДФ ламинированный", "ЛМДФ", "Кастамону ЛМДФ", "ks:lmdf", False, False)]
+# Eman'дан узилган папкалар (29.11, эгаси: «Eman керак эмас, буни энди KS Group ботидан оласан, Eman'дан текширишни узиб қўй;
+# папка ичидагиларини ўзгартирма»): папка ва ичидаги эски товарлар қолади (manual=1, нархи қотирилган), Eman уларни янгиламайди/қўшмайди.
+EMAN_OFF = ("e:35e8a6e3-114c-11eb-a9bb-505dac4282cb|Кастамону МДФ 2800*2070",)
+
+
+def eman_off(skey):
+    return any(skey == p or skey.startswith(p + "|") for p in EMAN_OFF)
+
+
 KS_SKIP = re.compile(r"веер|образц|демонстрац", re.I)              # 29.11 (эгаси): «образец керак эмас» — намуна тўплами сотилмайди
 
 
@@ -474,7 +484,9 @@ def ks_build(con):
     run = int(kv.get("run") or 0)
     keep = run if kv.get("state") == "done" else run - 1        # юклаш давом этаётган бўлса — олдингиси ҳам
     n = 0
-    for gi, (grp, top_name, child_name, ckey, own, by_th) in enumerate(KS_PLACES):
+    for gi, place in enumerate(KS_PLACES):
+        grp, top_name, child_name, ckey, own, by_th = place[:6]
+        sub_name = place[6] if len(place) > 6 else None
         part = [r for r in rows if (r["path"] or "").strip().casefold() == grp.casefold() and (r["run"] or 0) >= keep
                 and not KS_SKIP.search(r["title"] or "")]
         if not part:
@@ -486,6 +498,9 @@ def ks_build(con):
         ch = con.execute("SELECT id, skey FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY (skey LIKE 'ks:%'), id LIMIT 1",
                          (top["id"], child_name)).fetchone()
         base = ch["id"] if ch and not (ch["skey"] or "").startswith("ks:") else _node(con, ckey, child_name, top["id"], 9000, None, 0)
+        if sub_name:
+            sb = con.execute("SELECT id FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY id LIMIT 1", (base, sub_name)).fetchone()
+            base = sb["id"] if sb else _node(con, ckey + ":sub", sub_name, base, 9000, None, 0)
         gname = grp.split("→")[-1].strip()
         gid = _node(con, "ks:g:" + gname, gname, base, 9000 + gi, None, 0) if own else base
         for i, r in enumerate(part):
@@ -625,6 +640,9 @@ def build(con):
         own = wh if pid == 0 else None
         if pid and wh == WH_FURN and _TOOL.search((en["name"] or "").strip()):      # Yechim / Инструменты, Канцелярия
             wh = own = WH_TOOL
+        if eman_off("e:" + en["key"]):                # Eman'дан узилган (EMAN_OFF) — папка қолади, Eman товарлари қўшилмайди/янгиланмайди
+            con.execute("UPDATE cat_nodes SET gone=0 WHERE skey=?", ("e:" + en["key"],))
+            return
         cid = _node(con, "e:" + en["key"], eman_name((en["name"] or "").strip()), pid, en["sort"] or 0, own, 0)
         con.execute("UPDATE cat_nodes SET sup=? WHERE id=? AND COALESCE(sup_manual,0)=0", (sup_for(path + [en["name"] or ""]), cid))
         for g in egoods.get(en["id"], []):
@@ -1050,7 +1068,9 @@ def eman_stock(con):
         except ValueError:
             st = {}
         tot = sum(v for v in st.values() if isinstance(v, (int, float)))
-        out[f"e:{r['key']}|{r['title']}"] = (tot, st, r["price"], r["at"])
+        sk = f"e:{r['key']}|{r['title']}"
+        if not eman_off(sk):
+            out[sk] = (tot, st, r["price"], r["at"])
     return out
 
 

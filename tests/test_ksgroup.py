@@ -182,16 +182,19 @@ with A.app.app_context():
     K.start(con); asyncio.run(K._crawl(Bot2(missing={"EG1"})))
     ins = lambda nm, par, sk: con.execute("INSERT INTO cat_nodes(parent,name,wh,skey) VALUES(?,?,?,?)", (par, nm, 1 if not par else None, sk)).lastrowid
     ak = ins("Акрил", 0, "e:ak"); akk = ins("Акрил Кастамону", ak, "c1g:VE")
-    md = ins("МДФ шлифованная", 0, "e:md"); mdk = ins("Кастамону МДФ", md, "e:mdk"); lm = ins("ЛМДФ", 0, "e:lm"); con.commit()
+    md = ins("МДФ шлифованная", 0, "e:md"); mdk = ins("Кастамону МДФ", md, "e:mdk"); mds = ins("Кастамону МДФ 2800*2070", mdk, "e:mds")
+    lm = ins("ЛМДФ", 0, "e:lm"); con.commit()
     n = C.ks_build(con); con.commit()
     items = {r["article"]: dict(r) for r in con.execute("SELECT * FROM cat_items WHERE skey LIKE 'ks:%'")}
     path = lambda nid: (lambda r: (path(r["parent"]) + " / " if r["parent"] else "") + r["name"])(con.execute("SELECT parent, name FROM cat_nodes WHERE id=?", (nid,)).fetchone())
     assert path(items["AC1"]["node"]) == "Акрил / Акрил Кастамону / Acrylic / 6мм" and items["AC1"]["price_eman"] == 1200000, path(items["AC1"]["node"])
     assert path(items["D.300.W01"]["node"]) == "Акрил / Акрил Кастамону / Evogloss" and items["D.300.W01"]["price_eman"] is None   # қалинлиги йўқ — гуруҳ папкасида
     assert "EG1" not in items and "VEER1" not in items, sorted(items)                                   # йўқолган, намуна — йўқ
-    assert path(items["608"]["node"]) == "МДФ шлифованная / Кастамону МДФ" and items["608"]["price_eman"] == 208000      # голый МДФ
+    assert path(items["608"]["node"]) == "МДФ шлифованная / Кастамону МДФ / Кастамону МДФ 2800*2070" and items["608"]["price_eman"] == 208000      # голый МДФ
     assert path(items["5078823"]["node"]) == "ЛМДФ / Кастамону ЛМДФ" and path(items["5078823(2 сорт)"]["node"]) == "ЛМДФ / Кастамону ЛМДФ"
-    assert n == 2 + 6 + 2, n     # йўқолган, МДФ — каталогга тушмайди
+    assert n == 2 + 6 + 2, n
+    # Eman'дан узилган папка: Eman нархи/қолдиғи олинмайди, папка Eman қурилишида ўзгармайди
+    assert C.eman_off(C.EMAN_OFF[0] + "|МДФ Кастамону 16мм 2800*2070") and C.eman_off(C.EMAN_OFF[0]) and not C.eman_off(C.EMAN_OFF[0] + "x")     # йўқолган, МДФ — каталогга тушмайди
     assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"
     assert C.ks_thick("", "МДФ EVOGLOSS 18x1220x2800 Р729") == "18" and C.ks_thick("10 мм", "") == "10" and C.ks_thick("", "Веер с образцами") == ""
     K.kv_set(con, state="done")
