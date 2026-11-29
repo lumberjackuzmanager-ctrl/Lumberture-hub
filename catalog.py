@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "24"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "26"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -444,6 +444,52 @@ def _cur(v):
     return 2 if ("$" in v or "у.е" in v or "usd" in v or "долл" in v) else 1
 
 
+KS_GROUPS = ("Evogloss", "Evosoft", "Acrylic", "Acrymatt")        # бот гуруҳлари (ks_nodes.path) — тартиби шундай
+KS_TOP, KS_CHILD = "Акрил", "Акрил Кастамону"
+
+
+def ks_thick(thick, title):
+    """«18 мм» / «МДФ … 18X1220X2800» -> «18» ('' — номаълум)."""
+    m = re.match(r"\s*(\d+(?:[.,]\d+)?)\s*мм", thick or "") or re.search(r"(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s*[xх×*]\s*\d{3,4}", title or "", re.I)
+    return m.group(1).replace(",", ".") if m else ""
+
+
+def ks_build(con):
+    """Кастамону бот товарлари (ks_goods) -> каталог «Акрил / Акрил Кастамону / <гуруҳ> / <қалинлик>мм». skey: папка «ks:g:<гуруҳ>[|<қалинлик>]»,
+    товар «ks:<артикул>». Ботда йўқолганлари (охирги тугаган юклашда йўқ) қўшилмайди. Мавжуд «Акрил Кастамону» папкаси ўзгартирилмайди."""
+    try:
+        kv = dict(con.execute("SELECT key, value FROM ks_kv").fetchall())
+        rows = con.execute("SELECT g.title, g.article, g.price, g.cur, g.unit, g.thick, g.sort, g.run, n.path FROM ks_goods g "
+                           "JOIN ks_nodes n ON n.id=g.node ORDER BY n.sort, g.sort, g.id").fetchall()
+    except Exception:
+        return 0
+    run = int(kv.get("run") or 0)
+    keep = run if kv.get("state") == "done" else run - 1        # юклаш давом этаётган бўлса — олдингиси ҳам
+    top = con.execute("SELECT id FROM cat_nodes WHERE parent=0 AND svc=0 AND deleted=0 AND name=? ORDER BY (skey LIKE 'e:%') DESC LIMIT 1",
+                      (KS_TOP,)).fetchone()
+    if not top:
+        return 0
+    ch = con.execute("SELECT id, skey FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY (skey LIKE 'ks:%'), id LIMIT 1",
+                     (top["id"], KS_CHILD)).fetchone()
+    base = ch["id"] if ch and not (ch["skey"] or "").startswith("ks:") else _node(con, "ks:akril", KS_CHILD, top["id"], 9000, None, 0)
+    n = 0
+    for gi, grp in enumerate(KS_GROUPS):
+        part = [r for r in rows if (r["path"] or "").strip().casefold() == grp.casefold() and (r["run"] or 0) >= keep]
+        if not part:
+            continue
+        gid = _node(con, "ks:g:" + grp, grp, base, 9000 + gi, None, 0)
+        for i, r in enumerate(part):
+            th = ks_thick(r["thick"], r["title"])
+            nid = _node(con, f"ks:g:{grp}|{th}", f"{th}мм", gid, int(float(th) * 10), None, 0) if th else gid
+            art = (r["article"] or "").strip()
+            cur = (r["cur"] or "").strip().casefold()
+            _item(con, "ks:" + art, nid, (r["title"] or "").strip(), article=art, unit=(r["unit"] or "шт"), cur=1,
+                  price_eman=(r["price"] if (r["price"] and (cur.startswith("сум") or cur.startswith("so"))) else None),
+                  svc=0, kind="good", sort=i)
+            n += 1
+    return n
+
+
 def build(con):
     """Каталогни Eman ва 1С'дан янгилаш (қўлда ўзгартирилганлар сақланади, ўчирилмайди). -> статистика"""
     init(con)
@@ -585,6 +631,11 @@ def build(con):
             if _SKIP.search((t["name"] or "").strip()):
                 continue
             emirror(t, 0, wh_for(t["name"]), [])
+
+    # ---------- 3к) Кастамону (@ksgroup_agent_bot, ksgroup.py — Eman'дан алоҳида). Эгаси 29.11: Evogloss, Evosoft, Acrylic, Acrymatt —
+    #   ҳаммаси «Акрил / Акрил Кастамону» ичига, ҳар бири ўз папкасида, ичида қалинлик бўйича (8мм, 10мм, 16мм, 18мм) алоҳида папкалар.
+    #   Нарх — ботдаги (сўм), сотувда Eman каби бугунги курсда $ (mirror).
+    st["ks"] = ks_build(con)
 
     # ---------- 3а) Эконом ва Craftwood (ЛДСП, ЛМДФ) — Eman'дан эмас, 1С'дан (эгаси, 24.10): Eman «Эконом ЛДСП/ЛМДФ» (ичидаги Craftwood
     #   ҳам) ўчирилади; 1С «ЛМДФ Эконом» ва «ЛМДФ Крафтвуд» ЛМДФ ичига кўчади; ЛДСП ичида — худди шу рўйхат, номида «ЛМДФ» ўрнига «ЛДСП»
@@ -1219,6 +1270,11 @@ def register(app_module):
                 init(c2)
                 g = lambda k: (c2.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone() or [""])[0] or ""
                 fin = (c2.execute("SELECT value FROM eman_kv WHERE key='finished'").fetchone() or [""])[0] or ""
+                try:                                          # Кастамону юклаш тугаса ҳам (ksgroup.py)
+                    kfin = (c2.execute("SELECT value FROM ks_kv WHERE key='finished'").fetchone() or [""])[0] or ""
+                except Exception:
+                    kfin = ""
+                fin = max(fin, kfin)
                 built = g("cat_built")
                 if not built or (fin and fin > built) or g("cat_ver") != CAT_VER:
                     build(c2)

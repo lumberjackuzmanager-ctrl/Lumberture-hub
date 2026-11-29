@@ -174,6 +174,23 @@ with A.app.app_context():
     assert con.execute("SELECT COUNT(*) FROM eman_goods").fetchone()[0] == 0
     K.kv_set(con, state="done")
 
+# каталогга (29.11, эгаси): Evogloss, Evosoft, Acrylic, Acrymatt → «Акрил / Акрил Кастамону / <гуруҳ> / <қалинлик>мм»
+import catalog as C
+with A.app.app_context():
+    con = A.db(); C.init(con)
+    K.start(con); asyncio.run(K._crawl(Bot2(missing={"EG1"})))
+    ins = lambda nm, par, sk: con.execute("INSERT INTO cat_nodes(parent,name,wh,skey) VALUES(?,?,?,?)", (par, nm, 1 if not par else None, sk)).lastrowid
+    ak = ins("Акрил", 0, "e:ak"); akk = ins("Акрил Кастамону", ak, "c1g:VE"); con.commit()
+    n = C.ks_build(con); con.commit()
+    items = {r["article"]: dict(r) for r in con.execute("SELECT * FROM cat_items WHERE skey LIKE 'ks:%'")}
+    path = lambda nid: (lambda r: (path(r["parent"]) + " / " if r["parent"] else "") + r["name"])(con.execute("SELECT parent, name FROM cat_nodes WHERE id=?", (nid,)).fetchone())
+    assert path(items["AC1"]["node"]) == "Акрил / Акрил Кастамону / Acrylic / 6мм" and items["AC1"]["price_eman"] == 1200000, path(items["AC1"]["node"])
+    assert path(items["D.300.W01"]["node"]) == "Акрил / Акрил Кастамону / Evogloss" and items["D.300.W01"]["price_eman"] is None   # қалинлиги йўқ — гуруҳ папкасида
+    assert "EG1" not in items and "608" not in items and "5078823" not in items and n == 2, sorted(items)     # йўқолган, МДФ — каталогга тушмайди
+    assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"
+    assert C.ks_thick("", "МДФ EVOGLOSS 18x1220x2800 Р729") == "18" and C.ks_thick("10 мм", "") == "10" and C.ks_thick("", "Веер с образцами") == ""
+    K.kv_set(con, state="done")
+
 # саҳифа: админ кўради, CSV
 c = A.app.test_client()
 with c.session_transaction() as s: s["csrf"] = "t"
