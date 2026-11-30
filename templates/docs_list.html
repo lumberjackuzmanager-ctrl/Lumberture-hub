@@ -5,7 +5,7 @@
   <span class="btnrow" style="margin:0"><a class="btn primary" href="{{ url_for('docs_form', mode='text', kind=kind or 'kp') }}">+ Написать документ</a>
     <a class="btn" href="{{ url_for('docs_form', mode='file', kind=kind or 'contract') }}">+ Загрузить файл</a>
     {% if user.role=='admin' %}<a class="btn" href="{{ url_for('docs_blank') }}">Фирменный бланк</a>{% endif %}</span></div>
-<p class="muted small">Договоры, акты, КП, письма — на фирменном бланке Lumberture, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.</p>
+<p class="muted small">Договоры, акты, КП, письма — на фирменном бланке, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.</p>
 <form class="card kadd" method="get" style="margin-bottom:10px">
   <select name="kind" onchange="this.form.submit()"><option value="">Все типы</option>{% for k, (n, p) in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if k==kind }}>{{ n }}</option>{% endfor %}</select>
   {% if years %}<select name="year" onchange="this.form.submit()"><option value="">Все годы</option>{% for y in years %}<option {{ 'selected' if y==year }}>{{ y }}</option>{% endfor %}</select>{% endif %}

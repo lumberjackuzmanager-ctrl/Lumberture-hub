@@ -4927,10 +4927,10 @@
   "ru": "Договор",
   "uz": "Shartnoma"
  },
- "Договоры, акты, КП, письма — на фирменном бланке Lumberture, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.": {
-  "en": "Contracts, acts, offers, letters — on the Lumberture letterhead, in PDF. Everything is kept here: find, open and download again.",
-  "ru": "Договоры, акты, КП, письма — на фирменном бланке Lumberture, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.",
-  "uz": "Shartnomalar, aktlar, tijorat takliflari, xatlar — Lumberture blankasida, PDFʼda. Hammasi shu yerda saqlanadi: topish, ochish va qayta yuklab olish mumkin."
+ "Договоры, акты, КП, письма — на фирменном бланке, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.": {
+  "en": "Contracts, acts, offers, letters — on the company letterhead, in PDF. Everything is kept here: find, open and download again.",
+  "ru": "Договоры, акты, КП, письма — на фирменном бланке, в PDF. Всё сохраняется здесь: можно найти, открыть и скачать снова.",
+  "uz": "Shartnomalar, aktlar, tijorat takliflari, xatlar — firma blankasida, PDFʼda. Hammasi shu yerda saqlanadi: topish, ochish va qayta yuklab olish mumkin."
  },
  "Документ": {
   "en": "Document",
