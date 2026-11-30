@@ -94,7 +94,7 @@ function load(){var p=Q?{q:Q,wh:W}:(F?{f:F}:(W?{q:'',wh:W}:{f:0}));return j(U.li
 function info(x){return (x.disc?'<span class="tag disc" title="Скидка по уровню клиента">−$</span> ':'')+info0(x)}
 function info0(x){if(x.folder)return x.svc?'':(x.wh?'<span class="tag w">'+esc(WH[x.wh]||'')+'</span>':'');
   if(x.svc)return x.c1_src?'<span class="tag">1С: '+esc(x.src)+'</span>':(x.kind==='svc'?'<span class="tag">вручную</span>':'<span class="tag no">нет цены в 1С</span>');
-  return (x.wh?'<span class="tag w">'+esc(WH[x.wh]||'')+'</span>':'')+(x.sup?' <span class="muted small">'+esc(x.sup.split(' (')[0])+'</span>':'')+(x.price_eman&&x.eman!==undefined?' <span class="muted small">Eman: '+fmt(x.price_eman,0)+' сўм</span>':'')+(x.eman!=null?(x.eman>0?' <span class="tag" style="color:#2e7d32">Eman: есть '+fmt(x.eman,0)+'</span>':' <span class="tag no">Eman: нет</span>'):'')}
+  return (x.wh?'<span class="tag w">'+esc(WH[x.wh]||'')+'</span>':'')+(x.sup?' <span class="muted small">'+esc(x.sup.split(' (')[0])+'</span>':'')+(x.price_eman&&x.eman!==undefined?' <span class="muted small">'+(x.src=='ks'?'KS Group: ':'Eman: ')+fmt(x.price_eman,0)+' сўм</span>':'')+(x.eman!=null?(x.eman>0?' <span class="tag" style="color:#2e7d32">Eman: есть '+fmt(x.eman,0)+'</span>':' <span class="tag no">Eman: нет</span>'):'')}
 function draw(){var tb=document.getElementById('gl');
   tb.innerHTML=ITEMS.map(function(x,i){return '<tr data-i="'+i+'"'+(EDIT?' draggable="true"':'')+' class="'+(x.folder?'fold ':'')+(x.gone?'gone ':'')+(SEL===i?'sel':'')+'">'+
     '<td class="muted small">'+(x.folder?'':esc(x.code))+'</td><td class="nm">'+(x.folder?(x.svc?'🛠 ':'📁 '):'')+esc(x.name)+(x.folder?' <span class="muted small">'+total(x.id)+'</span>':'')+(x.gone?' <span class="muted small">(нет в Eman)</span>':'')+'</td>'+
@@ -118,7 +118,7 @@ function form(id,node){var p=id?j(U.item.replace(/0$/,id)):Promise.resolve({id:0
       '<div class="row"><div><label>Ед. изм.</label><input id="fu" value="'+esc(x.unit)+'"'+(ro?' readonly':'')+'></div>'+
       '<div><label>Валюта</label><select id="fc"'+(ro?' disabled':'')+'><option value="1"'+(x.cur!=2?' selected':'')+'>сўм</option><option value="2"'+(x.cur==2?' selected':'')+'>$</option></select></div>'+
       '<div><label>Цена</label><input id="fp" value="'+(x.price==null?'':x.price)+'"'+(ro||(x.svc&&x.c1_src)?' readonly':'')+' placeholder="по договорённости"></div></div>';
-    if(!x.svc)h+='<label>Артикул</label><input id="fa" value="'+esc(x.article)+'"'+(ro?' readonly':'')+'>'+(x.price_eman?'<p class="muted small">Цена Eman: '+fmt(x.price_eman,2)+'</p>':'')+(x.stock!=null?'<p class="small"><b>Остаток на складе:</b> '+fmt(x.stock,x.stock%1?3:0)+' '+esc(x.unit||'')+'</p>':'');
+    if(!x.svc)h+='<label>Артикул</label><input id="fa" value="'+esc(x.article)+'"'+(ro?' readonly':'')+'>'+(x.price_eman?'<p class="muted small">'+(x.src=='ks'?'Цена KS Group: ':'Цена Eman: ')+fmt(x.price_eman,2)+'</p>':'')+(x.stock!=null?'<p class="small"><b>Остаток на складе:</b> '+fmt(x.stock,x.stock%1?3:0)+' '+esc(x.unit||'')+'</p>':'');
     if(x.kusok){var K=x.kusok,li=function(a,o){return a.map(function(k){return '<li>'+esc([k.color,k.size].filter(Boolean).join(' · '))+' — '+fmt(k.m2,3)+' м²'+(o&&k.owner?' · '+esc(k.owner):'')+'</li>'}).join('')};
       h+='<div class="small kus"><b>Кусоки на складе (из бота):</b> '+K.n+' шт, '+fmt(K.m2,3)+' м²'+
         (K.own.length?'<br><b>РайГаз:</b><ul>'+li(K.own)+'</ul>':'')+

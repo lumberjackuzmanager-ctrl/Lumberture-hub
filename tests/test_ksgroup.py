@@ -193,6 +193,11 @@ with A.app.app_context():
     assert path(items["608"]["node"]) == "МДФ шлифованная / Кастамону МДФ / Кастамону МДФ 2800*2070" and items["608"]["price_eman"] == 208000      # голый МДФ
     assert path(items["5078823"]["node"]) == "ЛМДФ / Кастамону ЛМДФ" and path(items["5078823(2 сорт)"]["node"]) == "ЛМДФ / Кастамону ЛМДФ"
     assert n == 2 + 6 + 2, n
+    # нарх манбаи — KS Group, етказиб берувчи — Кастамону (30.11)
+    sup = C.node_sup(con)
+    assert sup[items["608"]["node"]] == C.SUPPLIERS[3] and sup[items["AC1"]["node"]] == C.SUPPLIERS[3] and sup[items["5078823"]["node"]] == C.SUPPLIERS[3]
+    _r = con.execute("SELECT * FROM cat_items WHERE article='608'").fetchone()
+    assert C.item_dict(con, _r)["src"] == "ks"
     # Eman'дан узилган папка: Eman нархи/қолдиғи олинмайди, папка Eman қурилишида ўзгармайди
     assert C.eman_off(C.EMAN_OFF[0] + "|МДФ Кастамону 16мм 2800*2070") and C.eman_off(C.EMAN_OFF[0]) and not C.eman_off(C.EMAN_OFF[0] + "x")     # йўқолган, МДФ — каталогга тушмайди
     assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"

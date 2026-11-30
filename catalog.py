@@ -16,7 +16,7 @@ from datetime import datetime
 from flask import request, render_template, jsonify, abort
 
 A = None
-CAT_VER = "29"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
+CAT_VER = "30"          # қоида ўзгарса оширилади — сервер қайта ишга тушганда каталог бир марта қайта қурилади
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cat_wh(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER DEFAULT 0);
@@ -501,11 +501,15 @@ def ks_build(con):
         if sub_name:
             sb = con.execute("SELECT id FROM cat_nodes WHERE parent=? AND deleted=0 AND name=? ORDER BY id LIMIT 1", (base, sub_name)).fetchone()
             base = sb["id"] if sb else _node(con, ckey + ":sub", sub_name, base, 9000, None, 0)
+        # 30.11 (эгаси: «источник цены нега Эман?»): KS Group папкаларининг етказиб берувчиси — Кастамону (Eman эмас)
+        con.execute("UPDATE cat_nodes SET sup=? WHERE id=? AND COALESCE(sup_manual,0)=0", (SUPPLIERS[3], base))
         gname = grp.split("→")[-1].strip()
         gid = _node(con, "ks:g:" + gname, gname, base, 9000 + gi, None, 0) if own else base
         for i, r in enumerate(part):
             th = ks_thick(r["thick"], r["title"]) if by_th else ""
             nid = _node(con, f"ks:g:{gname}|{th}", f"{th}мм", gid, int(float(th) * 10), None, 0) if th else gid
+            if nid != base:
+                con.execute("UPDATE cat_nodes SET sup=? WHERE id IN (?,?) AND COALESCE(sup_manual,0)=0", (SUPPLIERS[3], nid, gid))
             art = (r["article"] or "").strip()
             cur = (r["cur"] or "").strip().casefold()
             _item(con, "ks:" + art, nid, (r["title"] or "").strip(), article=art, unit=(r["unit"] or "шт"), cur=1,
@@ -969,6 +973,8 @@ def item_dict(con, r, whm=None, fp=None, rows=None, supm=None):
              price_eman=r["price_eman"], svc=bool(r["svc"]), kind=r["kind"], wh=None if r["svc"] else whm.get(r["node"]),
              node=r["node"], gone=bool(r["gone"]), manual=bool(r["manual"]), c1_src=r["c1_src"] or "", article=r["article"] or "",
              deleted=bool(r["deleted"]), sup="" if r["svc"] else (supm.get(r["node"]) or ""))
+    if "skey" in r.keys() and (r["skey"] or "").startswith("ks:"):
+        d["src"] = "ks"                                   # нарх манбаи — KS Group боти (Кастамону), Eman эмас (30.11)
     if fp is not None:
         d["path"] = fp.get(r["node"], "")
     pl = not r["svc"] and whm.get(r["node"]) == WH_PLATE
