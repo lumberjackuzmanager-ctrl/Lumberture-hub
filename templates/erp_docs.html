@@ -50,7 +50,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Insert'||/INPUT|TEXT
 .jr th{position:sticky;top:0;z-index:2;background:var(--card,#fff);box-shadow:inset 0 -1px 0 var(--bd2,#cfd8d5);color:var(--mut,#6b7b76);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd2,#cfd8d5);white-space:nowrap}
 .jr td{padding:5px 8px;border-bottom:1px solid var(--line,#e2e7e5);white-space:nowrap;height:24px}
 .jr td.r,.jr th.r{text-align:right}
-.jr td.cl{max-width:260px;overflow:hidden;text-overflow:ellipsis}.jr td.cl.pay{max-width:520px}.jr td.pr{max-width:220px;overflow:hidden;text-overflow:ellipsis;color:var(--mut,#666)}
+.jr td.cl{max-width:260px;overflow:hidden;text-overflow:ellipsis}.jr td.cl.pay{max-width:520px}.jr td.pm{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jr td.pr{max-width:220px;overflow:hidden;text-overflow:ellipsis;color:var(--mut,#666)}
 .jr tbody tr:hover td{background:var(--hover)}
 .jr tr.draft td{background:color-mix(in srgb,var(--mut) 8%,transparent);color:var(--mut);font-style:italic}
 .jr tr.deleted td{background:color-mix(in srgb,var(--red) 8%,transparent);color:var(--mut)}.jr tr.deleted td.cl{text-decoration:line-through}
@@ -77,7 +77,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Insert'||/INPUT|TEXT
   <span style="margin-left:auto">1С'дан кўчириш: {{ st.last or 'ҳали йўқ' }}{% if st.err %} <span class="err">{{ st.err }}</span>{% endif %}
     {% if user.role == 'admin' %}<form method="post" action="{{ url_for('erp_sync') }}" style="display:inline">{{ csrf() }}<input type="hidden" name="back" value="{{ request.full_path }}"><button class="btn sm">Ҳозир кўчириш</button></form>{% endif %}</span></div>
 <div class="card tablewrap jwrap" id="jwrap"><table class="jr selrows"><thead><tr><th>Дата</th><th>Номер</th><th>Манба</th>
-  {% if kind == 'sale' %}<th class="r" title="Накладной суммаси, сўмда">Сумма сўм</th><th>Клиент</th><th class="r" title="Мижознинг ҳозирги жами қарзи ($). Минус — қарз">Жами қарз</th><th class="r" title="Накладной итоги, долларда">Сумма $</th><th class="r" title="Мижоз шу накладнойга киритиб тўлаган пул">Тўланди $</th><th>Прим</th>
+  {% if kind == 'sale' %}<th class="r" title="Накладной суммаси, сўмда">Сумма сўм</th><th>Клиент</th><th class="r" title="Мижознинг ҳозирги жами қарзи ($). Минус — қарз">Жами қарз</th><th class="r" title="Накладной итоги, долларда">Сумма $</th><th class="r" title="Мижоз шу накладнойга киритиб тўлаган пул">Тўланди $</th><th>Тўлов тури</th><th>Прим</th>
   {% elif kind == 'pay' %}<th>Мижозлар</th><th class="r">$</th><th class="r">сўм</th><th class="r">Курс</th><th>Прим</th>
   {% elif kind == 'receipt' %}<th>Поставщик</th><th class="r">$</th><th class="r">сўм</th><th>Прим</th>
   {% else %}<th>Прим</th>{% endif %}<th>Автор</th></tr></thead><tbody>
@@ -87,7 +87,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Insert'||/INPUT|TEXT
   <td class="small">{% if r.src=='pf' %}<span class="tag ok">Платформа</span>{% else %}<span class="muted">1С</span>{% endif %}</td>
   {% if kind == 'sale' %}<td class="r">{{ r.uzs|som if r.uzs }}</td><td class="cl">{{ r.cname or '' }}</td>
     <td class="r">{% if r.debt_after is defined and r.debt_after is not none and r.debt_after > 0.005 %}<span class="neg">{{ '%.2f'|format(-r.debt_after) }}</span>{% elif r.debt_after is defined and r.debt_after is not none and r.debt_after < -0.005 %}{{ '%.2f'|format(-r.debt_after) }}{% endif %}</td>
-    <td class="r">{{ '%.2f'|format(r.usd) if r.usd }}</td><td class="r">{{ '%.2f'|format(r.paid) if r.paid }}</td><td class="pr">{{ r.note or '' }}</td>
+    <td class="r">{{ '%.2f'|format(r.usd) if r.usd }}</td><td class="r">{{ '%.2f'|format(r.paid) if r.paid }}</td><td class="small pm">{% for m in r.pms or [] %}{{ m[0]|tr }}{% if m[1] %} {{ m[1]|tr }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="pr">{{ r.note or '' }}</td>
   {% elif kind == 'pay' %}<td class="cl pay">{% if r.cnames is defined and r.cnames|length > 1 %}<span class="tag" style="margin-right:4px">{{ r.cnames|length }} {{ _txs('та') }}</span>{% endif %}{{ r.cname or '' }}{% if r.caccs is defined and r.caccs and r.cnames %} <span class="small muted">· {{ r.caccs|join(', ') }}</span>{% endif %}</td><td class="r">{{ '%.2f'|format(r.usd) if r.usd }}</td><td class="r">{{ r.uzs|som if r.uzs }}</td><td class="r small">{{ r.rate|money if r.rate }}</td><td class="pr">{{ r.note or '' }}</td>
   {% elif kind == 'receipt' %}<td class="cl">{{ r.cname or '' }}</td><td class="r">{{ '%.2f'|format(r.usd) if r.usd }}</td><td class="r">{{ r.uzs|som if r.uzs }}</td><td class="pr">{{ r.note or '' }}</td>
   {% else %}<td class="pr">{{ r.note or '' }}</td>{% endif %}

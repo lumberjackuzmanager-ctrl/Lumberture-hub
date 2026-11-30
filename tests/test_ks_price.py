@@ -63,4 +63,14 @@ assert goods()["ci201"] == 67.5
 with A.app.app_context():
     A.db().execute("UPDATE cat_items SET price_eman=843500 WHERE id=201"); C.mirror(A.db()); A.db().commit()
 assert goods()["ci201"] == 70, goods()
+# накладнойлар рўйхатида тўлов тури (30.11, эгаси): нақд $ ва Click — қаторда кўринади
+with A.app.app_context():
+    _ck = A.q("SELECT id FROM erp_methods WHERE name='Click'", one=True)["id"]
+tok()
+r = c.post("/erp/sale/new", data={"csrf": "t", "act": "draft", "client": "C1", "nal": "1", "date": today, "rate": "12050", "disc_lvl": "", "minus_ok": "1",
+                                  "good": ["ci202"], "qty": ["1"], "price": ["60"], "lnote": [""], "pay_usd": "20", "pm_method": [str(_ck)], "pm_amount": ["120500"], "pm_cur": ["uzs"]})
+assert r.status_code == 302, re.findall(r'class="flash[^>]*>([^<]*)', r.get_data(as_text=True))
+h = c.get("/erp?kind=sale").get_data(as_text=True)
+m = re.findall(r'<td class="small pm">([^<]*)</td>', h)
+assert "Нақд $, Click" in m and "Тўлов тури" in h, m
 print("OK ks_price")

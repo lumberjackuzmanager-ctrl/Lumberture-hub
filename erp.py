@@ -2216,6 +2216,18 @@ def register(app_module):
                 if ext and ext not in dc:
                     dc[ext] = client_debt(con, ext)
                 r["debt_after"] = dc.get(ext)
+            # 30.11 (эгаси): тўлов тури қаторда кўринсин (карта, QR, Click… — накладнойга кирмасдан)
+            ids, pm = [r["id"] for r in rows], {}
+            for i in range(0, len(ids), 500):
+                part = ids[i:i + 500]
+                for x in con.execute(f"SELECT p.doc_id, COALESCE(m.name,''), p.cur, a.kind FROM erp_pays p LEFT JOIN erp_methods m ON m.id=p.method_id "
+                                     f"LEFT JOIN erp_accounts a ON a.id=p.account_id WHERE p.doc_id IN ({','.join('?' * len(part))}) AND p.amount>0 "
+                                     f"ORDER BY p.doc_id, p.id", part):
+                    it = (x[1], ("$" if x[2] == "usd" else "сўм") if x[3] == "cash" else "")
+                    if x[1] and it not in pm.setdefault(x[0], []):
+                        pm[x[0]].append(it)
+            for r in rows:
+                r["pms"] = pm.get(r["id"], [])
         elif kind == "pay":
             ids = [r["id"] for r in rows]
             names = {}
