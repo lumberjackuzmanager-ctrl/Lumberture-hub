@@ -1187,6 +1187,9 @@ def mirror(con, rate=None):
                 cur, price = 2, (r["price"] if (r["cur"] or 1) == 2 else (round(r["price"] / rate, 4) if rate else 0))
             else:
                 cur, price = 2, (round(r["price_eman"] / rate, 4) if (r["price_eman"] and rate) else 0)
+        elif pl:                                          # 30.11 (эгаси: Кастамону нархи накладнойда ҳисобланмади): плита ботда/Eman'да нархсиз —
+            p0 = r["price"] or 0                          #   барибир $ да (приход нархи $ деб ёзилади); қўлда ёзилган сўм нархи — курсда $ га
+            cur, price = 2, (p0 if (r["cur"] or 1) == 2 else (round(p0 / rate, 4) if (p0 and rate) else 0))
         else:
             cur, price = (r["cur"] or 1), (r["price"] or 0)     # қолган товарлар — қўлда ёзилган нарх
         if f"ci{r['id']}" in rv:                          # переоценка устун: сегмент бўйича белгиланган нарх (Eman нархидан ҳам)

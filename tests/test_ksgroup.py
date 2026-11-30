@@ -202,6 +202,19 @@ with A.app.app_context():
     assert C.eman_off(C.EMAN_OFF[0] + "|МДФ Кастамону 16мм 2800*2070") and C.eman_off(C.EMAN_OFF[0]) and not C.eman_off(C.EMAN_OFF[0] + "x")     # йўқолган, МДФ — каталогга тушмайди
     assert con.execute("SELECT skey FROM cat_nodes WHERE id=?", (akk,)).fetchone()[0] == "c1g:VE"
     assert C.ks_thick("", "МДФ EVOGLOSS 18x1220x2800 Р729") == "18" and C.ks_thick("10 мм", "") == "10" and C.ks_thick("", "Веер с образцами") == ""
+    # накладной товари (30.11, эгаси: «Кастамону нархини накладнойда ҳисобламади»): ботда нархсиз плита ҳам $ да,
+    # приходда «66,5» — $ (сўм эмас); қўлда ёзилган нарх сақланади
+    C.mirror(con, 12000); con.commit()
+    gd = lambda art: dict(con.execute("SELECT cur, price FROM erp_goods WHERE ext='ci'||(SELECT id FROM cat_items WHERE article=?)", (art,)).fetchone())
+    assert gd("D.300.W01") == {"cur": 2, "price": 0}, gd("D.300.W01")            # нархсиз — $ да, 0
+    con.execute("UPDATE cat_items SET price=55, cur=2 WHERE article='D.300.W01'"); C.mirror(con, 12000)
+    assert gd("D.300.W01") == {"cur": 2, "price": 55}, gd("D.300.W01")            # қўлда ёзилган $
+    con.execute("UPDATE cat_items SET price=660000, cur=1 WHERE article='D.300.W01'"); C.mirror(con, 12000)
+    assert gd("D.300.W01") == {"cur": 2, "price": 55}, gd("D.300.W01")            # қўлда ёзилган сўм — курсда $ га
+    assert gd("AC1") == {"cur": 2, "price": 100}, gd("AC1")                        # бот нархи 1 200 000 сўм / 12000
+    import erp as _E
+    _cl = _E.calc_line(gd("D.300.W01")["cur"], 10, 66.5, 12050)
+    assert _cl["usd"] == 665 and _cl["uzs"] == 8013250, _cl
     K.kv_set(con, state="done")
 
 # саҳифа: админ кўради, CSV
