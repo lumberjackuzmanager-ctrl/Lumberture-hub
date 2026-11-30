@@ -349,7 +349,7 @@ def poll(force=False):
                 elif c is None or not client_cid(c):
                     st_ = "unknown"
                     txt = ("Kechirasiz, raqamingiz bazamizda topilmadi. Hisobot uchun qo'ng'iroq qiling: " +
-                           (A.get_setting("client_company_name") or "+998 33 409-60-70"))
+                           (A.get_setting("client_company_name") or A.get_setting("contact_phone") or A.blank_firm()["phone"]))
                     snd.call(api_id, api_hash, lambda cl: _send(cl, it["eid"], None, None, it["hit"], txt))
                 else:
                     today = date.today().isoformat()

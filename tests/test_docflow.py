@@ -1,4 +1,5 @@
 """Документация: матндан, PDF'дан, расмдан ва Word'дан (RENT_DOCX_CMD) бланкли PDF, рақамлаш, журнал, бланк созламаси."""
+import json
 import os, sys, tempfile, io
 os.environ["RENT_DB"] = os.path.join(tempfile.mkdtemp(), "t.db")
 td = tempfile.mkdtemp()
@@ -14,6 +15,11 @@ def post(u, d, **kw):
     return c.post(u, data=dict(d, csrf="t"), **kw)
 with c.session_transaction() as s: s["csrf"] = "t"
 assert c.post("/login", data={"username": "admin", "password": "admin123", "csrf": "t"}).status_code == 302
+# 30.11: реквизитлар кодда эмас — «Документы → Бланк» (blank_cfg) да; бўш бўлса бланкда Lumberture чиқмайди
+with A.app.app_context():
+    import blank as _bl
+    assert _bl.DEFAULT_CFG["name"] == "" and "409-60-70" not in json.dumps(_bl.DEFAULT_CFG)
+    A.set_settings(blank_cfg='{"name": "Lumberture", "tagline": "Полный спектр мебельных услуг", "phone": "+998 33 409-60-70", "phone2": "", "site": "lumberture.com", "tg": "t.me/Lumberture", "address": "г. Ташкент, ул. Жомий, 5", "legal": "", "requisites": "", "signer_title": "Директор", "signer_name": "", "city": "г. Ташкент", "signer_name_ru": ""}')
 assert c.get("/docs").status_code == 200 and c.get("/docs/new?mode=text").status_code == 200 and c.get("/docs/blank").status_code == 200
 r = c.get("/docs/blank/sample.pdf"); assert r.status_code == 200 and r.data[:4] == b"%PDF" and r.headers["X-Frame-Options"] == "SAMEORIGIN"
 # 1) матн

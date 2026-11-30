@@ -828,7 +828,7 @@ def _emo_line(x, w):
         return f"🔄 {x}"
     return x
 
-NAKL_ADDR = {"ru": "Ташкент, ул. Жомий, 5", "uz": "Toshkent, Jomiy ko'chasi, 5"}
+NAKL_ADDR = {}      # 30.11: манзил — созламалар (nakl_address_ru/uz) ёки «Документы → Бланк»; Lumberture'ники кодда эмас
 
 
 def invoice_image(iddoc, client=None, out_dir=None):
@@ -861,10 +861,11 @@ def invoice_image(iddoc, client=None, out_dir=None):
         out_dir = out_dir or os.path.join(A.DATA_DIR, "nakl")
         os.makedirs(out_dir, exist_ok=True)
         path = os.path.join(out_dir, f"{str(iddoc).strip().replace(':', '_')}_{lang}.png")      # «pf:12» — Windows'да «:» бўлмайди
-        naklimg.render(sd, path, prev=prev, after=after, lang=lang, phone=A.get_setting("contact_phone") or "+998 33 409-60-70",
-                       address=A.get_setting(f"nakl_address_{lang}") or NAKL_ADDR.get(lang, ""), logo=logo,
+        bf = A.blank_firm()
+        naklimg.render(sd, path, prev=prev, after=after, lang=lang, phone=A.get_setting("contact_phone") or bf["phone"],
+                       address=A.get_setting(f"nakl_address_{lang}") or A.get_setting("nakl_address_ru") or bf["address"], logo=logo,
                        client_phone=cph, rate=rate or None, rate_date=d.strftime("%d.%m.%Y") if d else "",
-                       company=(A.get_setting("nakl_company") or "Lumberture"))
+                       company=(A.get_setting("nakl_company") or bf["name"]))
         _cleanup_nakl(out_dir)
         return path if os.path.exists(path) else None
     except Exception:

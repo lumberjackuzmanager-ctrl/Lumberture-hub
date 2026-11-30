@@ -11,8 +11,7 @@ GREEN = "3E643C"          # фирма ранги — фақат урғу учу
 INK = "1F2A27"            # асосий матн
 MUTED = "7A8783"          # иккинчи даражали матн
 RULE = "E6E9E7"           # ингичка ажратувчи чизиқ
-COMPANY = "Lumberture · ул. Жомий, 5, Ташкент · +998 33 409-60-70"
-COMPANY_I18N = {"uz": "Lumberture · Jomiy koʻchasi, 5, Toshkent · +998 33 409-60-70", "en": "Lumberture · 5 Jomiy St, Tashkent · +998 33 409-60-70"}
+# 30.11: фирма номи, манзили, телефони — платформа созламаларидан (firm_info), кодга ёзилмайди (бошқа цехда — ўзиники)
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FONT = "Calibri"
 
@@ -259,7 +258,7 @@ class Sheet:
     def finish(self, landscape=True):
         from openpyxl.utils import get_column_letter
         ws = self.ws
-        c = ws.cell(row=self.r + 1, column=1, value=COMPANY_I18N.get(_lang(), COMPANY))
+        c = ws.cell(row=self.r + 1, column=1, value=_company_line())
         c.font = self.F(name=FONT, size=8, italic=True, color=MUTED)
         for col, w in self.widths.items():
             ws.column_dimensions[get_column_letter(col)].width = max(9, w)
@@ -358,8 +357,8 @@ def letterhead(ws, ncol, title, subtitle, firm=None):
             tc = 2
         except Exception:
             tc = 1
-    ws.cell(row=1, column=tc, value=firm.get("company") or "Lumberture").font = Font(name=FONT, bold=True, size=16, color=INK)
-    ws.cell(row=2, column=tc, value=firm.get("phone") or "+998 33 409-60-70").font = Font(name=FONT, size=9, color=MUTED)
+    ws.cell(row=1, column=tc, value=firm.get("company") or "").font = Font(name=FONT, bold=True, size=16, color=INK)
+    ws.cell(row=2, column=tc, value=firm.get("phone") or "").font = Font(name=FONT, size=9, color=MUTED)
     ws.cell(row=3, column=tc, value=firm.get("address") or "").font = Font(name=FONT, size=9, color=MUTED)
     for c in range(1, max(ncol, 2) + 1):
         ws.cell(row=4, column=c).border = Border(top=Side(style="medium", color=INK))
@@ -436,7 +435,7 @@ def book(name, title, head, rows, subtitle="", kinds=None, totals=None, chart=No
     S.table(head, rows, kinds, totals, filt=False)
     # фирма маълумотлари ва чоп этиш
     f = _firm()
-    c = ws.cell(row=S.r, column=1, value=_tr("Савол бўлса:") + " " + (f.get("phone") or "+998 33 409-60-70") + " · Telegram: @Lumberture_bot")
+    c = ws.cell(row=S.r, column=1, value=_ask_line(f))
     c.font = Font(name=FONT, size=9, color=MUTED)
     S.r += 1
     S.finish(landscape=n > 7)
@@ -465,6 +464,22 @@ def book(name, title, head, rows, subtitle="", kinds=None, totals=None, chart=No
 
 
 # ---------------------------------------------------------------- мижозга юбориладиган ҳисобот (бир мижоз)
+def _company_line(f=None):
+    f = f or _firm()
+    return " · ".join(x for x in (f.get("company"), f.get("address"), f.get("phone")) if x)
+
+
+def _ask_line(f=None):
+    f = f or _firm()
+    try:
+        import app as A
+        bot = (A.get_setting("tg_bot_username") or "").strip().lstrip("@")
+    except Exception:
+        bot = ""
+    parts = [x for x in ((_tr("Савол бўлса:") + " " + f["phone"]) if f.get("phone") else "", ("Telegram: @" + bot) if bot else "") if x]
+    return " · ".join(parts)
+
+
 def _logo_file():
     """Расмий логотип: «Кўриниш»да юкланган бўлса — шу, бўлмаса платформа белгиси."""
     import os
@@ -533,8 +548,8 @@ def client_statement(name, client, d1, d2, beg, taken, paid, end, goods, docs, f
             ws.add_image(im, "A1")
         except Exception:
             pass
-    put(1, 3, firm.get("company") or "Lumberture", F(bold=True, size=16))
-    put(2, 3, firm.get("phone") or "+998 33 409-60-70", F(size=9, color=MUTED))
+    put(1, 3, firm.get("company") or "", F(bold=True, size=16))
+    put(2, 3, firm.get("phone") or "", F(size=9, color=MUTED))
     put(3, 3, firm.get("address") or "", F(size=9, color=MUTED))
     R = Alignment(horizontal="right", vertical="center")
     put(1, 5, _tr("Взаиморасчеты"), F(bold=True, size=14), al=R, merge_to=7)
@@ -633,9 +648,9 @@ def client_statement(name, client, d1, d2, beg, taken, paid, end, goods, docs, f
         put(r, 6, v, F(bold=True, size=13, color=col), fmt='"$"#,##0.00', al=Alignment(horizontal="right"), merge_to=7)
     ws.row_dimensions[r].height = 22
     r += 2
-    put(r, 1, _tr("Савол бўлса:") + " " + (firm.get("phone") or "+998 33 409-60-70") + " · Telegram: @Lumberture_bot", F(size=9, color=MUTED), merge_to=7)
+    put(r, 1, _ask_line(firm), F(size=9, color=MUTED), merge_to=7)
     r += 1
-    put(r, 1, COMPANY_I18N.get(_lang(), COMPANY), F(size=8, italic=True, color=MUTED), merge_to=7)
+    put(r, 1, _company_line(firm or None), F(size=8, italic=True, color=MUTED), merge_to=7)
     # чоп этиш: A4 тик, кенглиги бир варақ
     ws.page_setup.orientation = "portrait"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4

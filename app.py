@@ -520,15 +520,26 @@ def ctx():
                 METHODS=METHODS, KINDS=KINDS, CATEGORIES=categories() if has_app_context() else [], NOTIF_KINDS=NOTIF_KINDS, NOTIF_STATUS=NOTIF_STATUS,
                 cur_period=period_of(), CURRENCIES=CURRENCIES, FX_SOURCES=FX_SOURCES, FXROW=fxr, FX=(fxr["rate"] if fxr else 0))
 
+def blank_firm():
+    """Фирма реквизитлари «Документы → Бланк» (settings blank_cfg) дан — {name, phone, address, tg, …}. 30.11: Lumberture номи,
+    телефони ва манзили кодга ёзилмайди (платформа бошқа цехга ҳам ўрнатилади) — шу ердан ёки nakl_*/contact_phone созламаларидан."""
+    try:
+        v = json.loads(get_setting("blank_cfg", "") or "{}") or {}
+    except (ValueError, TypeError):
+        v = {}
+    return {k: (str(v.get(k) or "").strip()) for k in ("name", "tagline", "phone", "phone2", "site", "tg", "address", "city")}
+
+
 def firm_info():
     """Чоп этиш шапкаси учун: логотип, фирма номи, телефон, манзил (UI тилида) — накладнойдагидек."""
-    import c1 as _c1x, i18n as _i18x
+    import i18n as _i18x
     ui_ = ui_settings()
     lg = _i18x.lang() if has_app_context() else "ru"
     lg = "uz" if lg == "uz" else "ru"
+    bf = blank_firm()
     return dict(logo=(url_for("ui_logo") + "?v=" + str(ui_.get("ver", "1"))) if ui_.get("logo") else "",
-                company=get_setting("nakl_company") or "Lumberture", phone=get_setting("contact_phone") or "+998 33 409-60-70",
-                address=get_setting(f"nakl_address_{lg}") or get_setting("nakl_address_ru") or _c1x.NAKL_ADDR.get(lg, ""))
+                company=get_setting("nakl_company") or bf["name"], phone=get_setting("contact_phone") or bf["phone"],
+                address=get_setting(f"nakl_address_{lg}") or get_setting("nakl_address_ru") or bf["address"])
 
 @app.context_processor
 def ctx_firm():

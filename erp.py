@@ -2360,8 +2360,8 @@ def register(app_module):
                  discount=(d["discount"] or 0) if d["src"] == "pf" else 0, disc_pct=(d["disc_pct"] or 0) if "disc_pct" in d.keys() else 0,
                  disc_lvl=(d["disc_lvl"] or 0) if "disc_lvl" in d.keys() else 0,
                  logo=(url_for("ui_logo") + "?v=" + str(ui.get("ver", "1"))) if ui.get("logo") else "",
-                 company=A.get_setting("nakl_company") or "Lumberture", phone=A.get_setting("contact_phone") or "+998 33 409-60-70",
-                 address=A.get_setting("nakl_address_ru") or c1.NAKL_ADDR["ru"],
+                 company=A.firm_info()["company"], phone=A.firm_info()["phone"],
+                 address=A.get_setting("nakl_address_ru") or A.blank_firm()["address"],
                  qr=print_qr(d["no"], dd))
         return render_template("erp_print.html", p=p, form=form)
 

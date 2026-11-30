@@ -28,6 +28,7 @@ SET_FORCE = {
     "ip_allow": "127.0.0.1\n::1", "ip_admin_allow": "127.0.0.1\n::1",          # аввал фақат шу компьютердан; тармоқ — Безопасность'да
     "eman_auto": "0", "ks_auto": "0",            # Telegram аккаунти уланмаган; уланса ҳам каталог 1С'сиз қайта қурилиб бузилмасин
     "tgu_enabled": "0", "bot_enabled": "0", "ui_logo": "", "kassa_rent": "0",
+    "ui_title": "Мебельный цех", "client_company_name": "",      # ном ва реквизитлар — цех ўзиники («Внешний вид», «Документы → Бланк»)
     "blank_cfg": json.dumps(dict(name="", tagline="", phone="", phone2="", site="", tg="", address="", legal="", requisites="",
                                  signer_title="", signer_name="", city="", signer_name_ru=""), ensure_ascii=False),
 }

@@ -58,6 +58,10 @@ def _xl_text(data):
     from openpyxl import load_workbook
     wb = load_workbook(_io.BytesIO(data))
     return "\n".join(";".join("" if v is None else str(v) for v in row) for ws in wb for row in ws.iter_rows(values_only=True))
+_t0 = _xl_text(c.get("/erp/rep/stock" + base + "&csv=1").data)
+assert "Lumberture" not in _t0 and "409-60-70" not in _t0                  # 30.11: реквизитлар бўш — Excel'да Lumberture йўқ
+with A.app.app_context():
+    A.set_settings(blank_cfg='{"name": "Lumberture", "tagline": "Полный спектр мебельных услуг", "phone": "+998 33 409-60-70", "phone2": "", "site": "lumberture.com", "tg": "t.me/Lumberture", "address": "г. Ташкент, ул. Жомий, 5", "legal": "", "requisites": "", "signer_title": "Директор", "signer_name": "", "city": "г. Ташкент", "signer_name_ru": ""}')
 r = c.get("/erp/rep/stock" + base + "&csv=1")
 assert r.mimetype == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" and "ЛДСП Белый" in _xl_text(r.data) and "Lumberture" in _xl_text(r.data)
 for mode in ("docs", "lines", "goods", "clients"):

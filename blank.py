@@ -17,10 +17,9 @@ ML, MR = 48, 48                  # чап/ўнг чегара
 TOP = H - 112                    # матн шу ердан бошланади (шапка остида)
 BOTTOM = 70                      # матн шу ергача (пастки қатор устида)
 
-DEFAULT_CFG = dict(name="Lumberture", tagline="Полный спектр мебельных услуг",
-                   phone="+998 33 409-60-70", phone2="",
-                   site="lumberture.com", tg="t.me/Lumberture", address="г. Ташкент, ул. Жомий, 5",
-                   legal="ООО «LUMBERTURE»", requisites="", signer_title="Директор", signer_name="", city="г. Ташкент",
+# 30.11: стандарт реквизитлар бўш — фирма ўзиникини «Документы → Бланк» да ёзади (Lumberture'ники созламада, кодда эмас)
+DEFAULT_CFG = dict(name="", tagline="", phone="", phone2="", site="", tg="", address="",
+                   legal="", requisites="", signer_title="Директор", signer_name="", city="",
                    signer_name_cyr="", signer_name_ru="")
 
 # Директор Ф.И.О. ҳужжат тилида (эгаси айтди): signer_name — лотин, signer_name_cyr — ўзбек кирилл, signer_name_ru — рус.
@@ -203,7 +202,7 @@ def draw_blank(c, cfg, page, total, logo_path=None):
     else:
         c.setFillColorRGB(*GREEN)
         c.setFont(B, 22)
-        name = (cfg["name"] or "Lumberture").upper()
+        name = (cfg["name"] or "").upper()
         c.drawString(ML, y0 + 8, name, charSpace=2.2)
         c.setFillColorRGB(*MUTED)
         c.setFont(R, 8.5)
@@ -370,7 +369,7 @@ def render_text(title, body, no="", ddate=None, to="", cfg=None, logo=None, sign
             state["n"] += 1
             draw_blank(c, cfg, state["n"], total, logo)
         doc = BaseDocTemplate(buf, pagesize=(W, H), leftMargin=ML, rightMargin=MR, topMargin=H - TOP, bottomMargin=BOTTOM,
-                              title=title or no, author=cfg.get("name") or "Lumberture")
+                              title=title or no, author=cfg.get("name") or "")
         doc.addPageTemplates([PageTemplate(id="b", frames=[Frame(ML, BOTTOM, W - ML - MR, TOP - BOTTOM, id="f", leftPadding=0,
                                                                   rightPadding=0, topPadding=0, bottomPadding=0)], onPage=on_page)])
         import copy
