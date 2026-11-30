@@ -1104,6 +1104,8 @@ def save_sale(con, doc_id, form, post=False):
                     "VALUES(?,?,?,'',?,?,?,?,?,?,?,0,?,?)",
                     [(doc_id, i + 1, l["good"], l["qty"], l["unit"], l["price"], l["usd"], l["price_uzs"], l["uzs"], l.get("price2") or 0, l["note"],
                       l.get("var") or "") for i, l in enumerate(lines)])
+    if not ref:
+        ks_remember(con, lines, doc_id)
     # тўловлар: нақд — «Нақд» тури орқали нақд кассага, қолганлари — ўз ҳисобига (комиссия билан)
     con.execute("DELETE FROM erp_pays WHERE doc_id=?", (doc_id,))
     cash = con.execute("SELECT m.id, m.account_id FROM erp_methods m JOIN erp_accounts a ON a.id=m.account_id WHERE a.kind='cash' "
@@ -1114,6 +1116,25 @@ def save_sale(con, doc_id, form, post=False):
                     [(doc_id, p["method_id"], p["account_id"], p["cur"], p["amount"], p["usd"], p["fee_pct"], p["fee"]) for p in rows + pays])
     _kusok_sync(con, doc_id)
     return doc_id
+
+
+def ks_remember(con, lines, doc_id=None):
+    """30.11 (эгаси): KS Group ботида нархи йўқ Кастамону товари — нархи сотувда накладнойга ёзилади ва сақланиб қолади
+    (кейинги накладнойда шу нарх чиқади). Скидкадан олдинги нарх. Ботда нарх пайдо бўлса — бот нархи устун (catalog.mirror)."""
+    for l in lines:
+        ext = l.get("good") or ""
+        if not ext.startswith("ci") or not ext[2:].isdigit():
+            continue
+        p0 = l.get("price2") or l.get("price") or 0
+        if p0 <= 0:
+            continue
+        r = con.execute("SELECT i.id, i.price, i.cur, g.cur gcur, g.price gprice FROM cat_items i JOIN erp_goods g ON g.ext=? "
+                        "WHERE i.id=? AND i.skey LIKE 'ks:%' AND i.price_eman IS NULL", (ext, int(ext[2:]))).fetchone()
+        if not r or (r["price"] == p0 and (r["cur"] or 1) == (r["gcur"] or 1)):
+            continue
+        con.execute("UPDATE cat_items SET price=?, cur=?, at=? WHERE id=?", (p0, r["gcur"] or 2, A.now(), r["id"]))
+        con.execute("UPDATE erp_goods SET price=? WHERE ext=?", (p0, ext))
+        log(con, doc_id, "ks_price", f"{ext}: {r['gprice'] or 0} -> {p0}")
 
 
 def _kusok_sync(con, doc_id):
