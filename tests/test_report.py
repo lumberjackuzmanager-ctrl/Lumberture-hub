@@ -99,4 +99,28 @@ with A.app.app_context():
                           "VALUES('Иккинчи Номи','','','',1,1,'zz1',0,?,?,4242,'ok')", (A.now(), b0["onec_code"])).lastrowid
     A.db().commit()
     assert R.find_client(dict(user=True, eid=4242, phone="", title="", key=""))["id"] == nid2
+# автожавоб (01.12, эгаси): ҳисобот сўзидан бошқа сўз, овоз, видео, расм — бир марта рақамлар; гуруҳ, хизмат, эски хабар — жим
+with A.app.app_context():
+    fc.files.clear(); fc.texts.clear()
+    fc.dialogs = [D(E(7001), [M(1, "Салом, лист борми?")])]
+    assert R.poll(force=True) == 0 and not fc.texts                  # ўчиқ (стандарт)
+    A.set_settings(autoreply_on="1", autoreply_text="Bu xabarnoma raqami. Savol uchun: +998 00 000-00-00")
+    old = M(2, "eski"); old.date = old.date - _dt.timedelta(hours=2)
+    svc = E(777000)
+    fc.dialogs = [D(E(7001), [M(1, "Салом, лист борми?"), M(3, "")]),            # матн + овоз/расм (raw_text бўш)
+                  D(E(7002), [M(1, "салом"), M(2, "hisobot")]),                   # ҳисобот сўраса — фақат ҳисобот
+                  D(E(-100888), [M(1, "салом")], user=False, name="Гуруҳ"),
+                  D(svc, [M(1, "Login code")]), D(E(7003), [old])]
+    R.poll(force=True)
+    auto_ = [t for t in fc.texts if t[1].startswith("Bu xabarnoma")]
+    assert auto_ == [(7001, "Bu xabarnoma raqami. Savol uchun: +998 00 000-00-00")], fc.texts   # 7002 — ҳисобот жавоби (автожавоб эмас)
+    fc.texts.clear()
+    fc.dialogs[0]._m.append(M(4, "алло")); fc.dialogs[0].message = fc.dialogs[0]._m[-1]
+    R.poll(force=True)
+    assert len(fc.texts) == 0                                         # 12 соат ичида такрорланмайди
+    assert A.scalar("SELECT COUNT(*) FROM report_log WHERE via='autoreply' AND status='sent'") == 1
+    A.db().execute("UPDATE report_log SET at='2000-01-01 00:00:00' WHERE via='autoreply'"); A.db().commit()
+    fc.dialogs[0]._m.append(M(5, "яна савол")); fc.dialogs[0].message = fc.dialogs[0]._m[-1]
+    R.poll(force=True)
+    assert len(fc.texts) == 1 and fc.texts[0][0] == 7001              # муддат ўтгач — яна
 print("REPORT TESTS PASSED")

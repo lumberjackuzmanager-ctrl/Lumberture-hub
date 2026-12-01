@@ -277,15 +277,37 @@ async def _scan(c, since_ts, seen, skip_users):
         if not (d.is_user or d.is_group):
             continue
         msgs = await c.get_messages(d.entity, min_id=last, limit=15)
-        hit = None
+        hit = other = None
+        fresh = time.time() - AUTO_FRESH_SEC
         for x in sorted(msgs, key=lambda x: x.id):
             if x.out or not x.date or x.date.timestamp() < since_ts:
                 continue
             if is_request(x.raw_text):
                 hit = x.id
+            elif d.is_user and x.date.timestamp() >= fresh and not _service(d.entity):
+                other = x.id                             # бошқа сўз, овоз, видео, расм — автожавоб учун (фақат шахсий чат)
         out.append(dict(key=key, user=d.is_user, eid=d.entity.id, phone=getattr(d.entity, "phone", "") or "",
-                        title=d.name or "", hit=hit, max_id=m.id))
+                        title=d.name or "", hit=hit, other=other, max_id=m.id))
     return out
+
+
+AUTO_FRESH_SEC = 1800          # автожавоб фақат охирги 30 дақиқадаги хабарга (биринчи ишга тушганда эски чатларга ёзмаслик учун)
+
+
+def _service(ent):
+    """Telegram хизмат хабарлари (777000), ўзимиз, қўллаб-қувватлаш — автожавоб берилмайди."""
+    return getattr(ent, "id", 0) in (777000, 42777) or getattr(ent, "is_self", False) or getattr(ent, "support", False)
+
+
+def autoreply_text():
+    return (A.get_setting("autoreply_text", "") or "").strip() if A.get_setting("autoreply_on", "0") == "1" else ""
+
+
+def autoreply_due(peer):
+    """Бир чатга автожавоб — autoreply_hours (стандарт 12) соатда бир марта: кетма-кет ёзса, ҳар хабарга такрорланмайди."""
+    h = A.parse_float(A.get_setting("autoreply_hours", "12"), 12)
+    since = (datetime.now() - timedelta(hours=h)).strftime("%Y-%m-%d %H:%M:%S")
+    return not A.scalar("SELECT 1 FROM report_log WHERE via='autoreply' AND status='sent' AND peer LIKE ? AND at>=?", (peer + " %", since))
 
 
 async def _send(c, eid, path, cap, reply_to=None, text=None):
@@ -337,7 +359,22 @@ def poll(force=False):
         def mark(it):
             A.db().execute("INSERT INTO report_peers(peer,last_id) VALUES(?,?) ON CONFLICT(peer) DO UPDATE SET last_id=excluded.last_id",
                            (it["key"], it["max_id"]))
+        auto = autoreply_text()
         for it in found:
+            if not it["hit"] and it.get("other") and auto and it["user"] and autoreply_due(it["key"]):
+                # 01.12 (эгаси): ҳисобот сўзларидан бошқа сўз, овоз, видео, расм — бу хабарнома аккаунти; савол, шикоят, таклиф учун рақамлар
+                st_, info = "sent", ""
+                try:
+                    snd.call(api_id, api_hash, lambda cl: _send(cl, it["eid"], None, None, it["other"], auto))
+                    n += 1
+                except Exception as e:
+                    A.errlog.exception("autoreply send")
+                    st_, info = "error", repr(e)[:300]
+                mark(it)
+                A.db().execute("INSERT INTO report_log(at,client_id,peer,via,status,info) VALUES(?,?,?,?,?,?)",
+                               (A.now(), None, it["key"] + " " + it["title"][:40], "autoreply", st_, info))
+                A.db().commit()
+                continue
             if not it["hit"]:
                 mark(it)
                 continue
