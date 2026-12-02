@@ -3148,11 +3148,38 @@ TOT0 = dict(d=0.0, n=0.0, m45=0.0, pp=0.0, ps=0.0, km_d=0.0, km_n=0.0, ov=0.0, u
 TOT_KEYS = ("d", "n", "m45", "pp", "ps", "km_d", "km_n", "ov", "ut", "rv", "rs", "docs", "hours")
 
 
+def arra_night_start(day, hrs=None):
+    """02.12 (эгаси): арра маркази тунги сменаси — ботда рўйхатга олингандан. Кунлик смена (06:00 дан кейин биринчи
+    рўйхатга олинган оператор) бошланганидан N соат ўтгач ёки ундан олдин бошқа оператор (тунги бригада) кирса — ўша вақтдан.
+    Бир сменадаги иккала ишчига бир хил. -> datetime ёки None"""
+    hrs = hrs or cfg("raspil_shift_hours")
+    crews = [c for c in A.q("SELECT started_at, op_id FROM raspil_crew WHERE day=? AND cancelled=0 AND COALESCE(machine,'arra')='arra' "
+                            "AND op_id IS NOT NULL ORDER BY started_at", (day,)) if _ts(c["started_at"]).hour >= 6]
+    if crews:
+        s, op0 = _ts(crews[0]["started_at"]), crews[0]["op_id"]
+    else:
+        j = A.q("SELECT at FROM raspil_job WHERE day=? AND status='ok' AND COALESCE(machine,'arra')='arra' AND substr(at,12,2)>='06' "
+                "ORDER BY at LIMIT 1", (day,), one=True)
+        if not j:
+            return None
+        s, op0 = _ts(j["at"]), None
+    t = s + timedelta(hours=hrs)
+    for c in crews[1:]:
+        cs = _ts(c["started_at"])
+        if c["op_id"] != op0 and cs - s >= timedelta(hours=4):     # эрталабки алмашув эмас — кечки (тунги) бригада
+            t = min(t, cs)
+            break
+    return t
+
+
 def day_totals(day):
-    """{kw: dict(d, n, m45, docs, start, end, hours)} — 1-смена ишчи бошлаган вақтдан N соат, кейин 2-смена."""
+    """{kw: dict(d, n, m45, docs, start, end, hours)} — арра: тун сменаси arra_night_start'дан (иккала ишчига бир хил);
+    бошқа станоклар — ишчи бошлаган вақтдан N соат, кейин 2-смена."""
     hrs = cfg("raspil_shift_hours")
     out = {}
     jobs = A.q("SELECT * FROM raspil_job WHERE day=? AND status='ok' ORDER BY at", (day,))
+    ns = arra_night_start(day, hrs)
+    d0 = _ts(day + " 00:00:00")
     for j in jobs:
         for kw in (j["op_id"], j["helper_id"]):
             if not kw:
@@ -3164,7 +3191,11 @@ def day_totals(day):
             at = _ts(j["at"])
             m = j["machine"] or "arra"
             late = at - t["start"] >= timedelta(hours=hrs)
-            sh = "n" if m == "arra" and late else "d"   # двухпилка — ҳозирча 2-сменасиз
+            if m == "arra":
+                night = (ns is not None and at >= ns) or (at.date() == d0.date() and at.hour < 6)
+                sh = "n" if night else "d"
+            else:
+                sh = "d"                                # двухпилка — ҳозирча 2-сменасиз
             t[sh] += j["sheets"]
             t["m45"] += j["m45"]
             if m == "pris":

@@ -327,3 +327,22 @@ if rid:
 h = c.get("/kassa/raspil?day=" + day).get_data(as_text=True); assert "Менежер крой" in h and "Настройки цеха" in h
 assert c.get("/kassa/raspil/settings").status_code == 200
 print("BASIS OK")
+
+# 02.12 (эгаси): арра тун сменаси — ботда тунги бригада рўйхатга олингандан ёки кунлик бошланганидан 9 соат (иккала ишчига бир хил)
+with A.app.app_context():
+    db = A.db(); dd = "2030-03-05"
+    J2, U2, O2, M2 = (db.execute("INSERT INTO k_workers(name, salary, active) VALUES(?,0,1)", (n,)).lastrowid for n in ("Ж2", "У2", "О2", "М2"))
+    for st, op, hp in (("2030-03-05 01:10:00", M2, None), ("2030-03-05 09:30:00", J2, U2), ("2030-03-05 10:40:00", M2, U2),
+                       ("2030-03-05 17:20:00", M2, O2)):
+        db.execute("INSERT INTO raspil_crew(day, started_at, op_id, helper_id, machine, cancelled) VALUES(?,?,?,?, 'arra', 0)", (dd, st, op, hp))
+    for at, op, hp, sh in (("2030-03-05 11:00:00", J2, U2, 4), ("2030-03-05 17:00:00", M2, U2, 3), ("2030-03-05 17:30:00", M2, O2, 5),
+                           ("2030-03-06 01:30:00", M2, O2, 2), ("2030-03-05 02:00:00", M2, None, 1)):
+        db.execute("INSERT INTO raspil_job(at, day, op_id, helper_id, sheets, status, machine, text) VALUES(?,?,?,?,?, 'ok', 'arra', '')", (at, dd, op, hp, sh))
+    db.commit()
+    assert P.arra_night_start(dd).strftime("%H:%M") == "17:20"            # 10:40 алмашув — эрталабки, ҳисобга олинмайди
+    t = P.day_totals(dd)
+    assert t[J2]["d"] == 4 and t[U2]["d"] == 7 and t[U2]["n"] == 0, t     # кундузги бригада — кун
+    assert t[M2]["d"] == 3 and t[M2]["n"] == 5 + 2 + 1 and t[O2]["n"] == 7 and t[O2]["d"] == 0, t   # тунги бригада ва ярим тундан кейин — тун
+    db.execute("DELETE FROM raspil_crew WHERE day=? AND started_at='2030-03-05 17:20:00'", (dd,)); db.commit()
+    assert P.arra_night_start(dd).strftime("%H:%M") == "18:30"            # тунги бригада ёзилмаган — 9 соат қоидаси
+print("ARRA SHIFT OK")
