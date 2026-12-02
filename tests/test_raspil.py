@@ -346,3 +346,21 @@ with A.app.app_context():
     db.execute("DELETE FROM raspil_crew WHERE day=? AND started_at='2030-03-05 17:20:00'", (dd,)); db.commit()
     assert P.arra_night_start(dd).strftime("%H:%M") == "18:30"            # тунги бригада ёзилмаган — 9 соат қоидаси
 print("ARRA SHIFT OK")
+
+# 02.12 (эгаси): кромка тун сменаси ҳам бригада бўйича — кундузги бош ишчи йўқ бригада кирса ёки 9 соатдан кейин; иккала ишчига бир хил
+with A.app.app_context():
+    db = A.db(); dd = "2030-03-07"
+    K1, K2, K3 = (db.execute("INSERT INTO k_workers(name, salary, active) VALUES(?,0,1)", (n,)).lastrowid for n in ("К1", "К2", "К3"))
+    for st, op, hp in (("2030-03-07 09:00:00", None, K2), ("2030-03-07 10:00:00", K1, K2), ("2030-03-07 18:00:00", K3, K2)):
+        db.execute("INSERT INTO raspil_crew(day, started_at, op_id, helper_id, machine, cancelled) VALUES(?,?,?,?, 'kromka', 0)", (dd, st, op, hp))
+    for at, op, hp, m in (("2030-03-07 09:30:00", None, K2, 10), ("2030-03-07 15:00:00", K1, K2, 20), ("2030-03-07 18:30:00", K3, K2, 40),
+                          ("2030-03-08 01:00:00", K3, K2, 5)):
+        db.execute("INSERT INTO raspil_job(at, day, op_id, helper_id, sheets, status, machine, text, pr_pcs) VALUES(?,?,?,?,0, 'ok', 'kromka', '', ?)",
+                   (at, dd, op, hp, m))
+    db.commit()
+    assert P.kromka_night_start(dd).strftime("%H:%M") == "18:00"          # 10:00 да К2 қолди — алмашув эмас; 18:00 — тунги бригада
+    t = P.day_totals(dd)
+    assert t[K2]["km_d"] == 30 and t[K2]["km_n"] == 45 and t[K1]["km_d"] == 20 and t[K3]["km_n"] == 45 and t[K3]["km_d"] == 0, t
+    db.execute("DELETE FROM raspil_crew WHERE day=? AND started_at='2030-03-07 18:00:00'", (dd,)); db.commit()
+    assert P.kromka_night_start(dd).strftime("%H:%M") == "18:00"          # тунги бригада ёзилмаган — 09:00 + 9 соат
+print("KROMKA SHIFT OK")
