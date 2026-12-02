@@ -1619,9 +1619,27 @@ def rover_match(iddoc, amount):
     return None
 
 
+EST_INFO = "fix599 ботга киритилмаган"     # 02.12: ботга киритилмаган, накладной санаси бўйича тахминий ёзилган иш (ноябр)
+
+
+def drop_estimates(iddoc, machine):
+    """02.12 (эгаси): иш қайси куни кесилса — ўша кунга. Тахминий ёзилган (EST_INFO) иш кейин ботда ҳақиқатда ёзилса,
+    тахминийси бекор бўлади ва ўз кунининг KPI'си қайта ҳисобланади."""
+    rows = A.q("SELECT id, day FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok' AND info LIKE ?", (iddoc, machine, EST_INFO + "%"))
+    if not rows:
+        return
+    A.db().execute("UPDATE raspil_job SET status='replaced' WHERE id IN (%s)" % ",".join(str(r["id"]) for r in rows))
+    A.db().commit()
+    for d in sorted({r["day"] for r in rows}):
+        sync_kpi(d)
+
+
+_NOT_EST = " AND COALESCE(info,'') NOT LIKE '" + EST_INFO + "%'"
+
+
 def work_done_lines(iddoc, machine):
     done = set()
-    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'", (iddoc, machine)):
+    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'" + _NOT_EST, (iddoc, machine)):
         done |= set(json.loads(r["items"] or "{}").get("lines") or [])
     return done
 
@@ -1629,7 +1647,7 @@ def work_done_lines(iddoc, machine):
 def work_part(iddoc, machine):
     """Қисман бажарилган қаторлар: {сатр №: қилинган метр}."""
     out = defaultdict(float)
-    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'", (iddoc, machine)):
+    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'" + _NOT_EST, (iddoc, machine)):
         for k, v in (json.loads(r["items"] or "{}").get("part") or {}).items():
             out[int(k)] += float(v)
     return dict(out)
@@ -1664,6 +1682,7 @@ def record_work_lines(rw, machine, iddoc, doc_no, client, nos=None, photo="", ms
             part = {str(no): m}
     q, amt = sum(w[2] for w in sel), sum(w[4] for w in sel)
     det = [(w[1], w[2], w[3], w[4], "%" if WORK[machine]["pct"] else "") for w in sel]
+    drop_estimates(iddoc, machine)
     crew = who_for(rw, machine, at)
     op, helper = (crew["op_id"], crew["helper_id"]) if crew else (rw.get("kw_id"), None)
     day = crew["day"] if crew else at.date().isoformat()
@@ -2250,7 +2269,7 @@ def pris_text(det, frac=1.0):
 def pris_done(iddoc, machine="pris"):
     """Шу накладнойда шу станок иши қанча қисми бажарилган (0..1)."""
     f = 0.0
-    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'", (iddoc, machine)):
+    for r in A.q("SELECT items FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'" + _NOT_EST, (iddoc, machine)):
         f += float(json.loads(r["items"] or "{}").get("frac", 1.0))
     return min(1.0, round(f, 4))
 
@@ -2262,8 +2281,9 @@ def record_pris(rw, iddoc, doc_no, client, photo="", msg_id=None, at=None, frac=
     at = at or _now()
     left = round(1.0 - pris_done(iddoc, machine), 4)
     if left <= 0.001:
-        prev = A.q("SELECT MAX(at) at FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'", (iddoc, machine), one=True)
+        prev = A.q("SELECT MAX(at) at FROM raspil_job WHERE iddoc=? AND machine=? AND status='ok'" + _NOT_EST, (iddoc, machine), one=True)
         return None, f"аввал тўлиқ ҳисобланган ({prev['at'][8:10]}.{prev['at'][5:7]} {prev['at'][11:16]})"
+    drop_estimates(iddoc, machine)
     frac = left if frac is None else min(frac, left)
     lines = sale_lines(iddoc)
     pcs, psum, det = job_calc(machine, lines)

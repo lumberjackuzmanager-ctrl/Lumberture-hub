@@ -79,6 +79,18 @@ with A.app.app_context():
     assert [w[1] for w in P.work_lines("utol", ls)] == ["Услуга обманка (клей)"]
     pcs, psum, _det = P.job_calc("pris", ls)
     assert pcs == 10, pcs
+    # 02.12 (эгаси): иш қайси куни кесилса — ўша кунга. Тахминий ёзилган (ботга киритилмаган) иш ботда ёзилишига халал бермайди
+    _old = "2000-01-15"
+    est = [con.execute("INSERT INTO raspil_job(machine, at, day, op_id, sheets, status, info, iddoc, doc_no, text, pr_pcs, items) "
+                       "VALUES(?, ?, ?, 99, 0, 'ok', ?, ?, ?, '', 1, ?)", (m_, _old + " 12:00:00", _old, P.EST_INFO, iddoc, no, it_)).lastrowid
+           for m_, it_ in (("pris", '{"frac": 1.0}'), ("utol", '{"lines": [10], "frac": 0.5}'))]
+    con.commit()
+    assert P.pris_done(iddoc, "pris") == 0 and not P.work_done_lines(iddoc, "utol")
+    jp, err = P.record_pris(rw, iddoc, no, "Азиз мебель"); assert jp and not err, err
+    ju, err = P.record_work_lines(rw, "utol", iddoc, no, "Азиз мебель"); assert ju and not err, err
+    assert [r[0] for r in con.execute("SELECT status FROM raspil_job WHERE id IN (?,?)", est)] == ["replaced", "replaced"]
+    assert P.pris_done(iddoc, "pris") == 1.0
+    con.execute("UPDATE raspil_job SET status='cancelled' WHERE id IN (?,?)", (jp, ju)); con.commit()
 
     # ишчи кромкани тугатди — KPI га тушади
     jid, err = P.record_work_lines(rw, "kromka", iddoc, no, "Азиз мебель")
