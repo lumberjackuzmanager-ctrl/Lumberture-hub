@@ -23,6 +23,7 @@
   <label>Овал кромка — 1 метр учун, сўм<input name="oval_rate" value="{{ S.oval_rate|float|round|int }}" inputmode="numeric"></label>
   <label>Утолщенка — 1 метр учун, сўм<input name="utol_rate" value="{{ S.utol_rate|float|round|int }}" inputmode="numeric"></label>
   <label>Ровер — хизмат суммасининг %<input name="rover_pct" value="{{ S.rover_pct|float }}" inputmode="decimal"></label>
+  <label>Ровер накладнойсиз (оператор ўзи суммасини киритган) — %<input name="rover_self_pct" value="{{ S.rover_self_pct|float }}" inputmode="decimal"></label>
   <button class="btn primary">Сақлаш</button>
 </form>
 <form method="post" class="card">{{ csrf() }}

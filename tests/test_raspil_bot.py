@@ -693,7 +693,7 @@ with A.app.app_context():
     P.sync_kpi(date.today().isoformat())
     q = {(r["kind"], r["shift"]): (r["qty"], r["rate"]) for r in A.q("SELECT c.kind, c.shift, k.qty, m.rate FROM k_kpi k JOIN k_kpi_cols c ON c.id=k.col_id "
                                                                     "JOIN k_kpi_mcols m ON m.col_id=c.id AND m.ym=k.ym WHERE c.worker_id=?", (J,))}
-    assert q[("kromka", "d")][0] + q.get(("kromka", "n"), (0,))[0] == 101 and q[("rover", "d")] == (630000, 0.1), q
+    assert q[("kromka", "d")][0] + q.get(("kromka", "n"), (0,))[0] == 101 and q[("rover", "d")] == (300000, 0.1) and q[("rover_self", "d")] == (330000, 0.2), q   # 02.12: накладнойсиз (оператор киритган) — 20%
     # қўлда ўзгартирилган катак — автомат тегмайди
     rc = A.q("SELECT id FROM k_kpi_cols WHERE worker_id=? AND kind='rover'", (J,), one=True)["id"]
     ym_, d_ = date.today().isoformat()[:7], date.today().day
@@ -702,7 +702,7 @@ with A.app.app_context():
     P.sync_kpi(date.today().isoformat())
     assert A.q("SELECT qty FROM k_kpi WHERE ym=? AND day=? AND col_id=?", (ym_, d_, rc), one=True)["qty"] == 111
     A.db().execute("DELETE FROM k_kpi_lock"); A.db().commit(); P.sync_kpi(date.today().isoformat())
-    assert A.q("SELECT qty FROM k_kpi WHERE ym=? AND day=? AND col_id=?", (ym_, d_, rc), one=True)["qty"] == 630000
+    assert A.q("SELECT qty FROM k_kpi WHERE ym=? AND day=? AND col_id=?", (ym_, d_, rc), one=True)["qty"] == 300000
     B.handle_update({"message": msg(text=B.B_SAL)}); st_ = last()["text"]
     assert "Кромка: 101 м" in st_ and "Ровер: 6 шт" in st_, st_
     mt = P.machine_totals(date.today().isoformat())

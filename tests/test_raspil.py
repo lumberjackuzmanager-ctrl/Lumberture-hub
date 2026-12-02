@@ -364,3 +364,20 @@ with A.app.app_context():
     db.execute("DELETE FROM raspil_crew WHERE day=? AND started_at='2030-03-07 18:00:00'", (dd,)); db.commit()
     assert P.kromka_night_start(dd).strftime("%H:%M") == "18:00"          # тунги бригада ёзилмаган — 09:00 + 9 соат
 print("KROMKA SHIFT OK")
+
+# 02.12 (эгаси): ровер — накладнойли иш 10%, накладнойсиз (оператор ўзи суммасини киритган) 20%
+with A.app.app_context():
+    db = A.db(); dd = "2030-03-09"
+    A.set_settings(rover_pct="10", rover_self_pct="20")
+    RV = db.execute("INSERT INTO k_workers(name, salary, active) VALUES('РВ',0,1)").lastrowid
+    for at, s_, info in (("2030-03-09 11:00:00", 300000, "бот"), ("2030-03-09 12:00:00", 50000, "накладнойсиз иш №9 уланди (автомат: Ц9)")):
+        db.execute("INSERT INTO raspil_job(at, day, op_id, sheets, status, machine, text, pr_pcs, pr_sum, info) VALUES(?,?,?,0,'ok','rover','',1,?,?)",
+                   (at, dd, RV, s_, info))
+    db.commit()
+    t = P.day_totals(dd)[RV]
+    assert t["rs"] == 350000 and t["rs2"] == 50000, t
+    P.sync_kpi(dd)
+    got = {r["kind"]: (r["qty"], r["rate"]) for r in A.q("SELECT c.kind, k.qty, m.rate FROM k_kpi k JOIN k_kpi_cols c ON c.id=k.col_id "
+                                                          "JOIN k_kpi_mcols m ON m.col_id=c.id AND m.ym=k.ym WHERE c.worker_id=? AND k.ym='2030-03'", (RV,))}
+    assert got == {"rover": (300000, 0.1), "rover_self": (50000, 0.2)}, got
+print("ROVER PCT OK")

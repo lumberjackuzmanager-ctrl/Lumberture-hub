@@ -48,11 +48,13 @@ SALE = "kus"                                     # кусок сотиш — с�
 def mlabel(m):
     return "Кусок" if m == SALE else MACHINES.get(m, m or "").split(" (")[0]          # накладной бўйича «бажарилди / %» билан ишлайдиганлар
 PRIS_KIND, PRIS_PCT_KIND = "prisadka", "prisadka_pct"
+ROVER_SELF_KIND = "rover_self"     # 02.12 (эгаси): накладнойсиз, оператор ўзи киритган ровер иши — алоҳида % (20%)
+SELF_INFO = "накладнойсиз"
 END_RE = re.compile(r"туга[дт]|tuga[dt]|тамом|tamom|законч|кончил|кетдик|ketdik|финиш", re.I)
 STOP = {"иш", "ish", "бошладик", "бошладим", "бошладк", "boshladik", "boshladim", "смена", "smena", "ва", "va", "билан", "bilan",
         "и", "мен", "men", "биз", "biz", "бугун", "bugun", "ака", "aka", "салом", "salom", "ассалому", "алайкум", "распил", "raspil"}
 DEF = dict(basis_pct="50", basis_pris_pct="5", pris_rate="140", pris_pct="10", raspil_sheet_price="40000", raspil_sheet_cheap="30000", raspil_hdf_cheap="12000", raspil_kusok_m2="5", raspil_shift_hours="9", raspil_m45_rate="2000",
-           kromka_rate="0", oval_rate="0", utol_rate="0", rover_pct="0",
+           kromka_rate="0", oval_rate="0", utol_rate="0", rover_pct="0", rover_self_pct="20",
            basis_sheet_m2="5.796", basis_hdf_m2="5.796", basis_rate_main="0", basis_rate_hdf="0",
            kroy_m2_main="5.796", kroy_m2_hdf="5.796", kroy_rate_main="0", kroy_rate_hdf="0")
 OPEN_HOURS = 20                       # очиқ смена шунча соатдан кейин эскирган ҳисобланади
@@ -3144,8 +3146,8 @@ def set_ack(jid, aid):
 
 
 # ---------------------------------------------------------------- ҳисоб: кун/ой, KPI'га ёзиш
-TOT0 = dict(d=0.0, n=0.0, m45=0.0, pp=0.0, ps=0.0, km_d=0.0, km_n=0.0, ov=0.0, ut=0.0, rv=0.0, rs=0.0, docs=0, hours=0.0)
-TOT_KEYS = ("d", "n", "m45", "pp", "ps", "km_d", "km_n", "ov", "ut", "rv", "rs", "docs", "hours")
+TOT0 = dict(d=0.0, n=0.0, m45=0.0, pp=0.0, ps=0.0, km_d=0.0, km_n=0.0, ov=0.0, ut=0.0, rv=0.0, rs=0.0, rs2=0.0, docs=0, hours=0.0)
+TOT_KEYS = ("d", "n", "m45", "pp", "ps", "km_d", "km_n", "ov", "ut", "rv", "rs", "rs2", "docs", "hours")
 
 
 def arra_night_start(day, hrs=None):
@@ -3235,6 +3237,8 @@ def day_totals(day):
             elif m == "rover":
                 t["rv"] += j["pr_pcs"] or 0
                 t["rs"] += j["pr_sum"] or 0
+                if (j["info"] or "").startswith(SELF_INFO):     # накладнойсиз иш — оператор ўзи суммасини киритган
+                    t["rs2"] += j["pr_sum"] or 0
             t["docs"] += 1
             t["end"] = max(t["end"], at)
     for kw, t in out.items():
@@ -3327,7 +3331,8 @@ def sync_kpi(day):
                                      (PRIS_KIND, "d", t["pp"], cfg("pris_rate")), (PRIS_PCT_KIND, "d", t["ps"], cfg("pris_pct") / 100),
                                      ("kromka", "d", t["km_d"], cfg("kromka_rate")), ("kromka", "n", t["km_n"], cfg("kromka_rate")),
                                      ("oval", "d", t["ov"], cfg("oval_rate")), ("utol", "d", t["ut"], cfg("utol_rate")),
-                                     ("rover", "d", t["rs"], cfg("rover_pct") / 100)):
+                                     ("rover", "d", t["rs"] - t["rs2"], cfg("rover_pct") / 100),
+                                     (ROVER_SELF_KIND, "d", t["rs2"], cfg("rover_self_pct") / 100)):
             exists = db.execute("SELECT id FROM k_kpi_cols WHERE worker_id=? AND kind=? AND shift=?", (kw, kind, shift)).fetchone()
             if not v and not exists:
                 continue
@@ -3385,6 +3390,7 @@ def register(app_module):
     kassa.KPI_KINDS.setdefault(KROY_HDF_KIND, "Крой ХДФ/ДВП (лист)")
     kassa.KPI_KINDS.setdefault(PRIS_KIND, "Присадка (тешик)")
     kassa.KPI_KINDS.setdefault(PRIS_PCT_KIND, "Присадка ЧПУ/паз (сўм×%)")
+    kassa.KPI_KINDS.setdefault(ROVER_SELF_KIND, "Ровер накладнойсиз (сўм×%)")
     kassa.KPI_KINDS.setdefault(BASIS_KIND, "Базис (1С сумма×%)")
     kassa.KPI_KINDS.setdefault(BASIS_PRIS_KIND, "Присадкадан % (Базис)")
     kassa.KPI_KINDS.setdefault("oval", "Овал кромка (м)")

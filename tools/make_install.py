@@ -18,7 +18,7 @@ KEEP = {"cat_decor", "cat_decor_pair", "cat_items", "cat_nodes", "cat_norms", "c
 # созламалар: фақат шу қоидаларга мос калитлар қолади (нархлар, ставкалар, хабар шаблонлари, кўриниш, миграция белгилари)
 SET_KEEP = re.compile(r"^(basis_(hdf_m2|pct|pris_pct|rate_hdf|rate_main|sheet_m2)|kroy_(m2_hdf|m2_main|rate_hdf|rate_main)|"
                       r"raspil_(hdf_cheap|kusok_m2|m45_rate|sheet_cheap|sheet_price|shift_hours)|pris_(mult|pct|rate)|"
-                      r"(oval|utol|kromka)_rate|rover_pct|fx_(every|hour|until)|msg_[a-z]+_(ru|uz)|edit_lock_days|client_grace_days|"
+                      r"(oval|utol|kromka)_rate|rover_pct|rover_self_pct|fx_(every|hour|until)|msg_[a-z]+_(ru|uz)|edit_lock_days|client_grace_days|"
                       r"client_min_usd|reminder_min_usd|kassa_day_hours|kassa_norm_days|kassa_rent|remind_(clients|tenants)|"
                       r"cat_(ver|built|mirror|switch|px)|c1_cutover|erp_test_mode|ui_(accent|accent_custom|density|ff|font|header|radius|"
                       r"skin|theme|title|ver|zebra)|mig_currency_v2|docs_sign_v2|credit_init|c1_seen_init|stock_neg_done|"

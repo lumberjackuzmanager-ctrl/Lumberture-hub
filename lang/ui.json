@@ -22284,5 +22284,15 @@
   "en": "no price in the bot",
   "ru": "в боте без цены",
   "uz": "botda narxsiz"
+ },
+ "Ровер накладнойсиз (сўм×%)": {
+  "en": "CNC router without invoice (UZS×%)",
+  "ru": "Ровер без накладной (сум×%)",
+  "uz": "Rover nakladnoysiz (soʻm×%)"
+ },
+ "Ровер накладнойсиз (оператор ўзи суммасини киритган) — %": {
+  "en": "CNC router without invoice (amount entered by operator) — %",
+  "ru": "Ровер без накладной (сумму ввёл оператор) — %",
+  "uz": "Rover nakladnoysiz (summani operatorning oʻzi kiritgan) — %"
  }
 }
