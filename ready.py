@@ -24,7 +24,7 @@ PHOTO_ALONE_SEC = 120          # расм ва «тайёр» алоҳида ю�
 POLL_SEC = 30
 
 MSG = {"ru": "Здравствуйте, {name}!\n\nВаш заказ от {date} готов ✅\nНакладная №{no}{items}\n\nМожете забирать. Ждём вас!{balance_text}\n{company}",
-       "uz": "Assalomu alaykum, {name}!\n\n{date} kuni bergan buyurtmangiz tayyor ✅\nNakladnoy №{no}{items}\n\nOlib ketishingiz mumkin. Sizni kutamiz!{balance_text}\n{company}"}
+       "uz": "Assalomu alaykum, {name}!\n\n{date} kuni bergan buyurtmangiz tayyor ✅\nNakladnoy №{no}{items}\n\nOlib ketişingiz mumkin. Sizni kutamiz!{balance_text}\n{company}"}
 # 16.11 (эгаси): мижоз қайси заказ тайёрлигини билсин — хабарда накладнойдаги товарлар (матн, расмсиз — тез кетади)
 ITEMS_MAX = 6
 SERVICE_RE = re.compile(r"^\s*(услуг|распил|присадк|сверл|ровер|покраск|проект|доставк|утолщ|паз|фрезер|кромлен|облицов|резка)", re.I)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Бот тили: цех боти (work) ва мижозлар боти (client) учун Ўзбекча (кирилл), Oʻzbekcha (лотин), Русский, English.
+"""Бот тили: цех боти (work) ва мижозлар боти (client) учун Ўзбекча (кирилл), Özbekça (янги лотин), Русский, English.
 
 Бот матнлари кодда ўзбекча (кирилл) ёзилган. Ишчи/мижоз тил танласа, юборишдан олдин матн ва тугмалар
 lang/bot.json луғати бўйича таржима қилинади (кодда ёзилган бўлаклар алмаштирилади), лотин — кириллдан транслит.
@@ -12,11 +12,11 @@ import app as A
 log = logging.getLogger("botlang")
 HERE = os.path.dirname(os.path.abspath(__file__))
 DICT_PATH = os.path.join(HERE, "lang", "bot.json")
-LANGS = [("uz", "🇺🇿 Ўзбекча"), ("uzl", "🇺🇿 Oʻzbekcha"), ("ru", "🇷🇺 Русский"), ("en", "🇬🇧 English")]
+LANGS = [("uz", "🇺🇿 Ўзбекча"), ("uzl", "🇺🇿 Özbekça"), ("ru", "🇷🇺 Русский"), ("en", "🇬🇧 English")]
 LANG_NAMES = dict(LANGS)
 B_LANG = "🌐 Тил"                                   # цех ботидаги тугма (таржимаси луғатда)
 ASK = "🌐 Тилни танланг / Выберите язык / Choose language:"
-DONE = {"uz": "✅ Тил: Ўзбекча", "uzl": "✅ Til: Oʻzbekcha", "ru": "✅ Язык: русский", "en": "✅ Language: English"}
+DONE = {"uz": "✅ Тил: Ўзбекча", "uzl": "✅ Til: Özbekça", "ru": "✅ Язык: русский", "en": "✅ Language: English"}
 _L = r"А-Яа-яЁёЎўҚқҒғҲҳA-Za-zʻʼ'"
 _lock = threading.Lock()
 _st = {"d": None, "mt": None, "re": {}, "rev": {}, "cache": {}, "missing": set()}

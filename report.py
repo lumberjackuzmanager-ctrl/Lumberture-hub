@@ -45,17 +45,17 @@ def is_request(text):
 
 
 T = {
-    "uz": dict(title="Hisobot (akt sverki)", client="Mijoz", period="Davr", made="Tuzildi", open="Davr boshiga qarz",
-               taken="Olingan tovar va xizmatlar", paid="To'langan", paid_cash="kassaga", paid_real="nakladnoyda (realizatsiya)",
-               close="Hozirgi qarz", adv="Hisobingizda", none="Qarz yo'q",
-               cols=("Sana", "Hujjat", "Olindi, $", "To'landi, so'm", "To'landi, $", "To'lov jami, $", "Qarz qoldig'i, $"),
-               inv="Nakladnoy №", pay="Kassaga to'lov", ret="Kassadan qaytarildi", other="Boshqa", rate="kurs",
-               empty="Bu davrda harakat bo'lmagan", note="Qarz qoldig'i: musbat — sizning qarzingiz, minus — hisobingizdagi pul. Barcha summalar $ da (so'm — kun kursi bo'yicha).",
-               caption="{name}, so'nggi {days} kunlik hisobotingiz (PDF). Hozirgi qarz: {debt}.", start="Davr boshi",
+    "uz": dict(title="Hisobot (akt sverki)", client="Mijoz", period="Davr", made="Tuzildi", open="Davr boşiga qarz",
+               taken="Olingan tovar va xizmatlar", paid="Tölangan", paid_cash="kassaga", paid_real="nakladnoyda (realizatsiya)",
+               close="Hozirgi qarz", adv="Hisobingizda", none="Qarz yöq",
+               cols=("Sana", "Hujjat", "Olindi, $", "Tölandi, söm", "Tölandi, $", "Tölov jami, $", "Qarz qoldiği, $"),
+               inv="Nakladnoy №", pay="Kassaga tölov", ret="Kassadan qaytarildi", other="Boşqa", rate="kurs",
+               empty="Bu davrda harakat bölmagan", note="Qarz qoldiği: musbat — sizning qarzingiz, minus — hisobingizdagi pul. Barça summalar $ da (söm — kun kursi böyiça).",
+               caption="{name}, sönggi {days} kunlik hisobotingiz (PDF). Hozirgi qarz: {debt}.", start="Davr boşi",
                nk_cap="{name}, №{no} nakladnoyingiz ({date}).",
-               nk_none="Kechirasiz, №{no} nakladnoy sizning nomingizda topilmadi. Savollar böyiça: {phone}",
-               nk_empty="Kechirasiz, sizning nomingizda nakladnoy topilmadi. Savollar böyiça: {phone}",
-               nk_unknown="Kechirasiz, raqamingiz bazamizda topilmadi. Nakladnoy uchun telefon qiling: {phone}"),
+               nk_none="Keçirasiz, №{no} nakladnoy sizning nomingizda topilmadi. Savollar böyiça: {phone}",
+               nk_empty="Keçirasiz, sizning nomingizda nakladnoy topilmadi. Savollar böyiça: {phone}",
+               nk_unknown="Keçirasiz, raqamingiz bazamizda topilmadi. Nakladnoy uçun telefon qiling: {phone}"),
     "ru": dict(title="Отчёт (акт сверки)", client="Клиент", period="Период", made="Сформирован", open="Долг на начало периода",
                taken="Получено товаров и услуг", paid="Оплачено", paid_cash="в кассу", paid_real="в накладной (реализация)",
                close="Текущий долг", adv="На вашем счёте", none="Долга нет",
@@ -473,7 +473,7 @@ def poll(force=False):
                     st_ = "unknown"                      # бегона гуруҳ — жавоб бермаймиз
                 elif c is None or not client_cid(c):
                     st_ = "unknown"
-                    txt = ("Kechirasiz, raqamingiz bazamizda topilmadi. Hisobot uchun qo'ng'iroq qiling: " +
+                    txt = ("Keçirasiz, raqamingiz bazamizda topilmadi. Hisobot uçun qönğiroq qiling: " +
                            (A.get_setting("client_company_name") or A.get_setting("contact_phone") or A.blank_firm()["phone"]))
                     snd.call(api_id, api_hash, lambda cl: _send(cl, it["eid"], None, None, it["hit"], txt))
                 else:

@@ -148,7 +148,7 @@ DEFAULT_SETTINGS = {
     "onec_last_at": "", "onec_last_result": "", "onec_last_error": "", "onec_info": "", "onec_new_remind": "0",
 }
 # ---- Уведомления: КОРОТКО — приветствие + итог в $ (без строк счёта, сумов, курса). Два языка: русский и узбекский (латиница).
-LANGS = {"ru": "Русский", "uz": "O'zbekcha"}
+LANGS = {"ru": "Русский", "uz": "Özbekça"}
 TPL_KINDS = {  # шаблоны уведомлений — вид: (название, подстановки)
     "invoice": ("Счёт за месяц (и начисление по счётчику)", "{name} {balance_text} {date} {period} {unit} {company} {phone}"),
     "payment": ("Получена оплата", "{name} {amount} {balance_text} {date} {unit} {company} {phone}"),
@@ -173,15 +173,15 @@ DEFAULT_MSGS = {
            "zero": "Задолженности нет. Спасибо!",
            "c_reminder": "Здравствуйте, {name}! Напоминаем об оплате за материалы и выполненные услуги. {balance_text} {company}"},
     "uz": {"invoice": "Assalomu alaykum, {name}! {balance_text} {company}",
-           "payment": "Assalomu alaykum, {name}! To'lov qabul qilindi: {amount}. {balance_text} {company}",
+           "payment": "Assalomu alaykum, {name}! Tölov qabul qilindi: {amount}. {balance_text} {company}",
            "reminder": "Assalomu alaykum, {name}! {balance_text} {company}",
            "balance": "Assalomu alaykum, {name}! {balance_text} {company}",
            "welcome": "Siz {company} xabarnomalariga ulandingiz.",
            "debt": "{date} holatiga qarzdorligingiz: {sum}.",
            "rest": "Qolgan qarz: {sum}.",
            "advance": "Hisobingizda: {sum}.",
-           "zero": "Qarzdorlik yo'q. Rahmat!",
-           "c_reminder": "Assalomu alaykum, {name}! Materiallar va bajarilgan xizmatlar uchun to'lovni eslatamiz. {balance_text} {company}"},
+           "zero": "Qarzdorlik yöq. Rahmat!",
+           "c_reminder": "Assalomu alaykum, {name}! Materiallar va bajarilgan xizmatlar uçun tölovni eslatamiz. {balance_text} {company}"},
 }
 DEFAULT_TEMPLATES = {f"msg_{k}_{l}": v for l, d in DEFAULT_MSGS.items() for k, v in d.items()}
 MONTHS_UZ = ["", "yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
@@ -4420,11 +4420,11 @@ def _import_cols():
              ("rent_amount", f"Фикс. аренда в месяц, {rc} (вместо м²)"), ("contract_start", "Начало договора (ДД.ММ.ГГГГ)"),
              ("op_usd", "Начальный долг, $ (− аванс)"), ("op_uzs", "Начальный долг, сум (− аванс)"),
              ("op_date", "Дата долга (пусто — день перед первым счётом)"), ("op_note", "Комментарий к долгу"),
-             ("lang", "Язык уведомлений (Русский / O'zbekcha)")]
+             ("lang", "Язык уведомлений (Русский / Özbekça)")]
     ccols = [("id", "ID (не менять; пусто — новый)"), ("name", "Имя / название *"), ("phone", "Телефон"), ("company", "Компания"),
              ("op_uzs", "Начальный долг, сум (− аванс)"), ("op_usd", "Начальный долг, $ (− аванс)"),
              ("op_date", "Дата долга (пусто — сегодня)"), ("op_note", "Комментарий к долгу"),
-             ("lang", "Язык уведомлений (Русский / O'zbekcha)")]
+             ("lang", "Язык уведомлений (Русский / Özbekça)")]
     return tcols, ccols
 
 def _hkey(h, kind):
@@ -4476,11 +4476,11 @@ def _xl_date(v):
     return None, f"не дата: «{v}» (нужно ДД.ММ.ГГГГ)"
 
 def _parse_lang(v):
-    """«Русский» / «ru» -> 'ru', «O'zbekcha» / «uz» / «узбекский» -> 'uz', «по умолчанию» -> '', иначе None."""
+    """«Русский» / «ru» -> 'ru', «Özbekça» / «uz» / «узбекский» -> 'uz', «по умолчанию» -> '', иначе None."""
     x = v.strip().lower().replace("ʻ", "'").replace("‘", "'").replace("’", "'")
     if x.startswith(("ru", "рус", "rus")):
         return "ru"
-    if x.startswith(("uz", "o'z", "oz", "узб", "ўзб", "uzb")):
+    if x.startswith(("uz", "o'z", "oz", "öz", "узб", "ўзб", "uzb")):
         return "uz"
     if x.startswith(("по умолч", "default", "общ")):
         return ""
@@ -4531,7 +4531,7 @@ def opening_template():
                  "2. Пустая ячейка у существующего арендатора/клиента — значение не меняется. 0 в «Начальный долг» — удалить начальный долг.",
                  "3. Начальный долг: отдельно в $ и в сумах; со знаком минус — аванс (переплата). Дата пустая — день перед первым счётом.",
                  "4. Лист «Клиенты»: старый долг без заказа — в сумах и/или в $.",
-                 "Язык уведомлений: «Русский» или «O'zbekcha» (можно ru / uz); «по умолчанию» — общий язык из «Настройки»; пусто — не менять.",
+                 "Язык уведомлений: «Русский» или «Özbekça» (можно ru / uz); «по умолчанию» — общий язык из «Настройки»; пусто — не менять.",
                  "5. Сохраните файл и загрузите на странице «Начальные долги» → «Импорт из Excel». Перед записью будет показан предпросмотр.",
                  "Сообщения в Telegram при импорте не отправляются; долги учитываются в балансе и плановых напоминаниях."]:
         wi.append([line])
@@ -4615,7 +4615,7 @@ def parse_import(fileobj):
             if "lang" in vals and _xl_str(vals["lang"]):
                 lv = _parse_lang(_xl_str(vals["lang"]))
                 if lv is None:
-                    errs.append(f"язык: «{_xl_str(vals['lang'])}» (нужно Русский / O'zbekcha)")
+                    errs.append(f"язык: «{_xl_str(vals['lang'])}» (нужно Русский / Özbekça)")
                 else:
                     d["lang"] = lv
             for k in ("contract_start", "op_date"):

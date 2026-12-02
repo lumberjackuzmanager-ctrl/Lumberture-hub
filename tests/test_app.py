@@ -243,7 +243,7 @@ assert con.execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 3
 assert "Сумма оплаты должна быть больше 0" in c.get(f"/tenants/{T2}").get_data(as_text=True)
 # шаблон редактируется
 html = c.get("/admin/settings").get_data(as_text=True)
-assert 'name="msg_payment_uz"' in html and 'name="default_lang"' in html and "To&#39;lov qabul qilindi" in html
+assert 'name="msg_payment_uz"' in html and 'name="default_lang"' in html and "Tölov qabul qilindi" in html
 post("/admin/settings", {"action": "templates", "msg_payment_ru": "Оплата {amount}! {balance_text}", **{k: "" for k in A.DEFAULT_TEMPLATES if k != "msg_payment_ru"}})
 with ctx():
     assert A.get_setting("msg_payment_ru") == "Оплата {amount}! {balance_text}" and A.get_setting("msg_debt_uz") == A.DEFAULT_TEMPLATES["msg_debt_uz"]
@@ -632,7 +632,7 @@ with ctx():
 # язык уведомлений — массовая смена из списка клиентов (Азиз -> узбекский)
 post("/admin/lang", {"kind": "clients", "lang": "uz", "ids": [str(C1)]})
 assert con.execute("SELECT lang FROM clients WHERE id=?", (C1,)).fetchone()[0] == "uz"
-assert "O&#39;zbekcha" in c.get(f"/clients/{C1}").get_data(as_text=True)
+assert "Özbekça" in c.get(f"/clients/{C1}").get_data(as_text=True)
 # оплата 600 000 гасит заказ 101 -> просрочка от заказа 102; уведомление — в Telegram по номеру, SMS нет
 post(f"/clients/{C1}/payment", {"amount": "600000", "pay_date": "2026-10-02", "method": "cash", "notify": "on"})
 with ctx():
@@ -641,7 +641,7 @@ with ctx():
 drain()
 with ctx():
     RATE = A.fx_rate()
-    exp = f"Assalomu alaykum, Азиз! To'lov qabul qilindi: {A.usd(600000 / RATE)}. Qolgan qarz: {A.usd(4_400_000 / RATE)}. {A.get_setting('client_company_name')}"
+    exp = f"Assalomu alaykum, Азиз! Tölov qabul qilindi: {A.usd(600000 / RATE)}. Qolgan qarz: {A.usd(4_400_000 / RATE)}. {A.get_setting('client_company_name')}"
 assert FS.calls[-1]["phone"] == "998901112233" and FS.calls[-1]["text"] == exp, (FS.calls[-1]["text"], exp)
 assert con.execute("SELECT tg_status FROM clients WHERE id=?", (C1,)).fetchone()[0] == "ok"
 n_sms = con.execute("SELECT COUNT(*) FROM sms_log").fetchone()[0]
@@ -714,7 +714,7 @@ last = con.execute("SELECT * FROM sms_log ORDER BY id DESC").fetchone()
 assert last["status"] == "sent" and last["provider"] == "eskiz" and "waiting" in last["response"], dict(last)
 send_call = [x for x in calls if x[0].endswith("/sms/send")][-1]
 assert send_call[1]["mobile_phone"] == "998901112233" and send_call[1]["from"] == "4546" and \
-    send_call[1]["message"] == f"Assalomu alaykum, Азиз! Materiallar va bajarilgan xizmatlar uchun to'lovni eslatamiz. {TODAY} holatiga qarzdorligingiz: {A.usd(4_400_000 / RATE)}. {A.DEFAULT_SETTINGS['client_company_name']}", send_call[1]["message"]
+    send_call[1]["message"] == f"Assalomu alaykum, Азиз! Materiallar va bajarilgan xizmatlar uçun tölovni eslatamiz. {TODAY} holatiga qarzdorligingiz: {A.usd(4_400_000 / RATE)}. {A.DEFAULT_SETTINGS['client_company_name']}", send_call[1]["message"]
 post(f"/clients/{C1}/remind", {"text": "BAD text", "channel": "sms"})
 with ctx():
     A.process_sms_outbox()
@@ -873,8 +873,8 @@ with ctx():
     cp_ = A.q("SELECT * FROM client_payments WHERE client_id=? ORDER BY id DESC", (C1,), one=True)
     assert A.pay_usd(cp_) == 20 and A.client_usd_balance(C1) == round(A.client_balance(C1) / 12000, 2)
     assert A.notif_text("payment", cc1, A.client_usd_balance(C1), A.pay_usd(cp_)) == \
-        f"Assalomu alaykum, Азиз! To'lov qabul qilindi: $20. Qolgan qarz: {A.usd(A.client_usd_balance(C1))}. {A.DEFAULT_SETTINGS['client_company_name']}"
-    assert A.client_balance_message(cc1) == f"Assalomu alaykum, Азиз! Materiallar va bajarilgan xizmatlar uchun to'lovni eslatamiz. {TODAY} holatiga qarzdorligingiz: {A.usd(A.client_usd_balance(C1))}. {A.DEFAULT_SETTINGS['client_company_name']}"
+        f"Assalomu alaykum, Азиз! Tölov qabul qilindi: $20. Qolgan qarz: {A.usd(A.client_usd_balance(C1))}. {A.DEFAULT_SETTINGS['client_company_name']}"
+    assert A.client_balance_message(cc1) == f"Assalomu alaykum, Азиз! Materiallar va bajarilgan xizmatlar uçun tölovni eslatamiz. {TODAY} holatiga qarzdorligingiz: {A.usd(A.client_usd_balance(C1))}. {A.DEFAULT_SETTINGS['client_company_name']}"
 with ctx():
     cb2 = A.client_balance(C2)
 post(f"/clients/{C2}/opening", {"op_uzs": "-100000", "op_usd": "", "op_date": "2026-09-01", "op_note": "аванс"})
@@ -907,7 +907,7 @@ iu, iz, idt, inote, iarea, irate = (hdr.index("Начальный долг, $ (�
 row_t1 = [rw for rw in ws.iter_rows(min_row=2) if rw[0].value == T1][0]
 assert row_t1[iu].value == 100 and row_t1[inote].value == "по сверке"
 row_t1[iz].value = 300000
-ilang = hdr.index("Язык уведомлений (Русский / O'zbekcha)")
+ilang = hdr.index("Язык уведомлений (Русский / Özbekça)")
 assert row_t1[ilang].value in ("", None)                     # язык не задан -> по умолчанию
 new = [None] * len(hdr); new[1] = "Импорт Новый"; new[2] = "Цех 30"; new[iarea] = 70; new[irate] = 4.5; new[iu] = 500; new[idt] = "31.08.2026"; new[inote] = "импорт"
 new[ilang] = "O‘zbekcha"
@@ -915,7 +915,7 @@ ws.append(new)
 wc = wb["Клиенты"]
 ch_ = [x.value for x in wc[1]]
 nc = [None] * len(ch_); nc[1] = "Импорт Клиент"; nc[2] = "+998 90 100 20 30"; nc[ch_.index("Начальный долг, сум (− аванс)")] = "2 000 000"
-nc[ch_.index("Язык уведомлений (Русский / O'zbekcha)")] = "uz"
+nc[ch_.index("Язык уведомлений (Русский / Özbekça)")] = "uz"
 wc.append(nc)
 bad = [None] * len(hdr); bad[1] = "Плохая строка"; bad[iarea] = "abc"; bad[ilang] = "English"
 ws.append(bad)
@@ -997,11 +997,11 @@ with ctx():
     assert ru["reminder"] == f"Здравствуйте, Мебельщик Алишер! Ваша задолженность на {TODAY}: $204.22. {CO}", ru
     uzt = {k: A.notif_text(k, t1, b, amt, lang="uz") for k, b, amt in [("reminder", 204.22, None), ("payment", 50, 120.5), ("payment", -30, 100), ("payment", 0, 10)]}
     assert uzt["reminder"] == f"Assalomu alaykum, Мебельщик Алишер! {TODAY} holatiga qarzdorligingiz: $204.22. {CO}"
-    assert A.notif_text("payment", t1, 50, 120.5, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! To'lov qabul qilindi: $120.50. Qolgan qarz: $50. {CO}"
-    assert A.notif_text("payment", t1, -30, 100, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! To'lov qabul qilindi: $100. Hisobingizda: $30. {CO}"
+    assert A.notif_text("payment", t1, 50, 120.5, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! Tölov qabul qilindi: $120.50. Qolgan qarz: $50. {CO}"
+    assert A.notif_text("payment", t1, -30, 100, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! Tölov qabul qilindi: $100. Hisobingizda: $30. {CO}"
     assert A.notif_text("payment", t1, -30, 100) == f"Здравствуйте, Мебельщик Алишер! Получена оплата: $100. На вашем счёте: $30. {CO}"
     assert A.notif_text("payment", t1, 0, 10) == f"Здравствуйте, Мебельщик Алишер! Получена оплата: $10. Задолженности нет. Спасибо! {CO}"
-    assert A.notif_text("reminder", t1, 0.001, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! Qarzdorlik yo'q. Rahmat! {CO}"
+    assert A.notif_text("reminder", t1, 0.001, lang="uz") == f"Assalomu alaykum, Мебельщик Алишер! Qarzdorlik yöq. Rahmat! {CO}"
     for txt in list(ru.values()) + list(uzt.values()):
         assert "сум" not in txt and "курс" not in txt and "в т.ч" not in txt and "\n" not in txt and "  " not in txt, txt
     assert set(A.LANGS) == {"ru", "uz"}                     # кириллица для узбекского не предусмотрена

@@ -1,7 +1,7 @@
 /* Пароль майдонлари: «кўз» тугмаси (кўрсатиш/яшириш), ёзилаётган тил (Кир/Lat) ва Caps Lock огоҳлантириши. Ҳамма саҳифада. */
 (function () {
   var L = (document.documentElement.lang || 'ru').slice(0, 2);
-  var T = {ru: {show: 'Показать пароль', hide: 'Скрыть пароль', caps: 'Caps Lock'}, uz: {show: 'Parolni ko‘rsatish', hide: 'Parolni yashirish', caps: 'Caps Lock'},
+  var T = {ru: {show: 'Показать пароль', hide: 'Скрыть пароль', caps: 'Caps Lock'}, uz: {show: 'Parolni körsatiş', hide: 'Parolni yaşiriş', caps: 'Caps Lock'},
            en: {show: 'Show password', hide: 'Hide password', caps: 'Caps Lock'}}[L] || null;
   T = T || {show: 'Показать пароль', hide: 'Скрыть пароль', caps: 'Caps Lock'};
   var EYE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';

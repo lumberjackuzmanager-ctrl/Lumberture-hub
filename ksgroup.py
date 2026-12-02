@@ -18,10 +18,10 @@ PAUSE = 2.5                      # ҳар босишдан кейин (FloodWait
 MAX_ACTIONS = 14
 PROBES = ("explore", "products", "cards")      # data/ks_probe.req да ишлатиш мумкин бўлган функциялар
 # босилмайдиган тугмалар: буюртма, сават, тўлов, контакт, админ билан алоқа, тил ўзгартириш ва ҳ.к.
-DENY_RE = re.compile(r"(заказ|оформ|корзин|сават|buyurtma|savat|order|cart|buy|купить|оплат|to'lov|tolov|тўлов|pay|"
+DENY_RE = re.compile(r"(заказ|оформ|корзин|сават|buyurtma|savat|order|cart|buy|купить|оплат|to'lov|tolov|tölov|тўлов|pay|"
                      r"контакт|kontakt|contact|телефон|telefon|phone|номер|raqam|рақам|менеджер|manager|оператор|operator|"
                      r"связ|aloqa|алоқа|жалоб|отзыв|feedback|удал|delete|отмен|cancel|выход|logout|язык|til|тил|lang|"
-                     r"регистр|ro'yxat|рўйхат|register|sign)", re.I)
+                     r"регистр|ro'yxat|röyxat|рўйхат|register|sign)", re.I)
 
 
 def _btns(markup):

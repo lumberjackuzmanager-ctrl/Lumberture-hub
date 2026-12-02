@@ -13,8 +13,8 @@ assert c.post("/login", data={"username": "admin", "password": "admin123", "csrf
 UZC = re.compile("[ЎўҚқҒғҲҳ]")
 
 # транслитерация
-assert i18n.translit("Ўчиришга белгиланганлар") == "Oʻchirishga belgilanganlar"
-assert i18n.translit("Ҳужжатлар") == "Hujjatlar" and i18n.translit("Етказиб берувчи") == "Yetkazib beruvchi"
+assert i18n.translit("Ўчиришга белгиланганлар") == "Öçirişga belgilanganlar"
+assert i18n.translit("Ҳужжатлар") == "Hujjatlar" and i18n.translit("Етказиб берувчи") == "Yetkazib beruvçi"
 assert i18n.translit("ЖАМИ") == "JAMI" and i18n.translit("қарз") == "qarz"
 
 # луғат: шаблон бўлаклари, хабарлар ичидаги бўлаклар

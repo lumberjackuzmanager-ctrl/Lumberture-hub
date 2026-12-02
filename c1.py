@@ -438,14 +438,14 @@ DOC_MSG = {
 }
 DOC_WORDS = {"ru": dict(inv="Накладная №", of="от", more="и ещё", pos="поз.", taken="Товары и услуги", ret="Возврат товара", paid="Приход в кассу", back="Возвращено вам из кассы", total_in="Итого приход", l_ret="возврат", l_kusok="ваш кусок продан, зачтено вам", total="итого", down="Долг уменьшился на", up="Долг увеличился на",
                    tr_out="Перевод долга: ваш долг {amt} переведён на счёт {who}.", tr_in="Перевод долга: долг {who} ({amt}) переведён на ваш счёт."),
-             "uz": dict(inv="Nakladnoy №", of="", more="yana", pos="ta", taken="Tovar va xizmatlar", ret="Qaytarilgan tovar", paid="Kassaga kirim", back="Kassadan sizga qaytarildi", total_in="Jami kirim", l_ret="qaytarildi", l_kusok="sizning kusokingiz sotildi, hisobingizga o'tdi", total="jami", down="Qarzingiz kamaydi:", up="Qarzingiz oshdi:",
-                   tr_out="Qarz o'tkazildi: {amt} qarzingiz {who} hisobiga o'tkazildi.", tr_in="Qarz o'tkazildi: {who} hisobidagi {amt} qarz sizning hisobingizga o'tkazildi.")}
+             "uz": dict(inv="Nakladnoy №", of="", more="yana", pos="ta", taken="Tovar va xizmatlar", ret="Qaytarilgan tovar", paid="Kassaga kirim", back="Kassadan sizga qaytarildi", total_in="Jami kirim", l_ret="qaytarildi", l_kusok="sizning kusokingiz sotildi, hisobingizga ötdi", total="jami", down="Qarzingiz kamaydi:", up="Qarzingiz oşdi:",
+                   tr_out="Qarz ötkazildi: {amt} qarzingiz {who} hisobiga ötkazildi.", tr_in="Qarz ötkazildi: {who} hisobidagi {amt} qarz sizning hisobingizga ötkazildi.")}
 
 FIX_WORDS = {
     "ru": dict(head="Приносим извинения, произошла ошибка:", inv="накладная №", pay="приход в кассу №", of="от",
                txt="была ошибочно записана на вас и отменена.", tail="Правильные данные:"),
-    "uz": dict(head="Uzr so'raymiz, xatolik bo'ldi:", inv="nakladnoy №", pay="kassaga kirim №", of="",
-               txt="sizga adashib yozilgan edi, bekor qilindi.", tail="To'g'ri ma'lumot:"),
+    "uz": dict(head="Uzr söraymiz, xatolik böldi:", inv="nakladnoy №", pay="kassaga kirim №", of="",
+               txt="sizga adaşib yozilgan edi, bekor qilindi.", tail="Töğri ma'lumot:"),
 }
 
 def fix_message(client, rows):

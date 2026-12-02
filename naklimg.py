@@ -51,9 +51,9 @@ T = {
     "ru": dict(title="Накладная", frm="от", buyer="Покупатель", cols=["№", "Наименование", "Ед.", "Кол-во", "Цена, сум", "Сумма, сум", "Сумма, $"],
                total="ИТОГО", note="Примечание", prev="Долг до накладной", this="По этой накладной", after="Долг после накладной",
                adv="На вашем счёте:", nodebt="Долга нет", thanks="Спасибо за заказ!", tel="Тел.", rate="Курс", rnote="Примечание", som="сум/$"),
-    "uz": dict(title="Nakladnoy", frm="sana:", buyer="Mijoz", cols=["№", "Nomi", "O'lch.", "Soni", "Narxi, so'm", "Summa, so'm", "Summa, $"],
-               total="JAMI", note="Izoh", prev="Nakladnoygacha qarz", this="Shu nakladnoy bo'yicha", after="Nakladnoydan keyingi qarz",
-               adv="Hisobingizda:", nodebt="Qarz yo'q", thanks="Buyurtmangiz uchun rahmat!", tel="Tel.", rate="Kurs", rnote="Izoh", som="so'm/$"),
+    "uz": dict(title="Nakladnoy", frm="sana:", buyer="Mijoz", cols=["№", "Nomi", "Ölç.", "Soni", "Narxi, söm", "Summa, söm", "Summa, $"],
+               total="JAMI", note="Izoh", prev="Nakladnoygaça qarz", this="Şu nakladnoy böyiça", after="Nakladnoydan keyingi qarz",
+               adv="Hisobingizda:", nodebt="Qarz yöq", thanks="Buyurtmangiz uçun rahmat!", tel="Tel.", rate="Kurs", rnote="Izoh", som="söm/$"),
 }
 GREEN, CREAM, INK, MUT, LINE, NEG = "#3E643C", "#f0e4d5", "#1f2a27", "#6b7b76", "#cfd8d5", "#b3261e"
 

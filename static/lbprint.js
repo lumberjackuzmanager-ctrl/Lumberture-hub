@@ -8,8 +8,8 @@
   var T = {
     ru: {title: 'Печать', printer: 'Принтер', pages: 'Страницы', all: 'Все', range: 'Выбрать', copies: 'Копии', print: 'Печать', pdf: 'Скачать PDF',
          cancel: 'Отмена', prep: 'Готовим документ…', sending: 'Отправляем на принтер…', done: 'Отправлено на принтер', of: 'Листов:', noprn: 'Принтеры не найдены — можно скачать PDF', err: 'Не получилось', browser: 'Печать через браузер', hint: 'например: 1-3, 5'},
-    uz: {title: 'Chop etish', printer: 'Printer', pages: 'Sahifalar', all: 'Hammasi', range: 'Tanlash', copies: 'Nusxa', print: 'Chop etish', pdf: 'PDF yuklab olish',
-         cancel: 'Bekor qilish', prep: 'Hujjat tayyorlanmoqda…', sending: 'Printerga yuborilmoqda…', done: 'Printerga yuborildi', of: 'Varaq:', noprn: 'Printer topilmadi — PDF yuklab olish mumkin', err: 'Bo‘lmadi', browser: 'Brauzer orqali chop etish', hint: 'masalan: 1-3, 5'},
+    uz: {title: 'Çop etiş', printer: 'Printer', pages: 'Sahifalar', all: 'Hammasi', range: 'Tanlaş', copies: 'Nusxa', print: 'Çop etiş', pdf: 'PDF yuklab oliş',
+         cancel: 'Bekor qiliş', prep: 'Hujjat tayyorlanmoqda…', sending: 'Printerga yuborilmoqda…', done: 'Printerga yuborildi', of: 'Varaq:', noprn: 'Printer topilmadi — PDF yuklab oliş mumkin', err: 'Bölmadi', browser: 'Brauzer orqali çop etiş', hint: 'masalan: 1-3, 5'},
     en: {title: 'Print', printer: 'Printer', pages: 'Pages', all: 'All', range: 'Custom', copies: 'Copies', print: 'Print', pdf: 'Download PDF',
          cancel: 'Cancel', prep: 'Preparing document…', sending: 'Sending to printer…', done: 'Sent to printer', of: 'Sheets:', noprn: 'No printers found — you can download the PDF', err: 'Failed', browser: 'Print via browser', hint: 'e.g. 1-3, 5'}
   };
