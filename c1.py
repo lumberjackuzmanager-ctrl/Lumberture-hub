@@ -846,8 +846,7 @@ def invoice_image(iddoc, client=None, out_dir=None):
             if idx:
                 after = -mv[idx[-1]]["balance"]
                 prev = -mv[idx[0] - 1]["balance"] if idx[0] else 0.0
-        lang = A.lang_of(client) if client else "ru"
-        lang = lang if lang in naklimg.T else "ru"
+        lang = "ru"                                   # 02.12 эгаси: накладной расми доим русча (мижоз тилидан қатъи назар)
         logo = None
         ui = A.ui_settings()
         if ui.get("logo"):
