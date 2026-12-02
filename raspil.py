@@ -104,6 +104,8 @@ def init_tables(con):
                      ("pr_pcs", "REAL NOT NULL DEFAULT 0"), ("pr_sum", "REAL NOT NULL DEFAULT 0"), ("wcode", "INTEGER")):
         if col not in jc:
             con.execute(f"ALTER TABLE raspil_job ADD COLUMN {col} {ddl}")
+    if "how" not in {r[1] for r in con.execute("PRAGMA table_info(k_att)")}:
+        con.execute("ALTER TABLE k_att ADD COLUMN how TEXT DEFAULT ''")          # in — «Ишга келдим» босган; crew — станокка ёзилганда ўзи
     if "res_doc" not in {r[1] for r in con.execute("PRAGMA table_info(raspil_kusok)")}:
         con.execute("ALTER TABLE raspil_kusok ADD COLUMN res_doc TEXT DEFAULT ''")
     if "sold_doc" not in {r[1] for r in con.execute("PRAGMA table_info(raspil_kusok)")}:
@@ -581,15 +583,58 @@ def mark_tabel(kw, day, mark=None, only_existing=False):
     return True
 
 
-def att_in(kw, rw_id=None, at=None, mark=None):
-    """Ишга келди: вақт ва табел. -> (янги_ми, келган вақт)"""
+def att_strict(day):
+    """02.12 (эгаси): декабрдан — ишчи ботда «Ишга келдим»ни тасдиқламаса, у кун ишламаган ҳисобланади (табел ва KPI йўқ)."""
+    v = (A.get_setting("att_strict_from", "") or "").strip()
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)) and str(day)[:10] >= v
+
+
+def att_ok(kw, day):
+    """Шу кун ишлаган ҳисобланадими: қатъий кунда — «Ишга келдим» тасдиқланган бўлиши керак."""
+    if not att_strict(day):
+        return True
+    day = str(day)[:10]
+    r = A.q("SELECT how FROM k_att WHERE day=? AND kw=?", (day, kw), one=True)
+    if r and (r["how"] or "") != "crew":
+        return True
+    prev = (date.fromisoformat(day) - timedelta(days=1)).isoformat()      # кечаги сменанинг ярим тундан кейинги давоми
+    p = A.q("SELECT how FROM k_att WHERE day=? AND kw=?", (prev, kw), one=True)
+    if not p or (p["how"] or "") == "crew":
+        return False
+    return not A.q("SELECT 1 FROM raspil_job WHERE day=? AND (op_id=? OR helper_id=?) AND at>=? LIMIT 1", (day, kw, kw, day + " 06:00:00"), one=True)
+
+
+ATT_WARN = "⚠️ Бугун «✅ Ишга келдим» тасдиқланмаган. Тасдиқламасангиз, бугун ишламаган ҳисобланади (табел ва KPI ёзилмайди)."
+
+
+def att_in(kw, rw_id=None, at=None, mark=None, how="in"):
+    """Ишга келди: вақт ва табел. how: in — ишчи «Ишга келдим»ни босди; crew — станокка ёзилганда ўзи (қатъий кунда табел йўқ,
+    ишчига огоҳлантириш). -> (янги_ми, келган вақт)"""
     at = at or _now()
     day = at.date().isoformat()
-    r = A.q("SELECT in_at FROM k_att WHERE day=? AND kw=?", (day, kw), one=True)
+    r = A.q("SELECT in_at, how FROM k_att WHERE day=? AND kw=?", (day, kw), one=True)
+    if not r and how == "crew" and at.hour < 6:              # ярим тундан кейин станокка ёзилди — кечаги смена давоми
+        p = A.q("SELECT in_at, how FROM k_att WHERE day=? AND kw=?", ((at.date() - timedelta(days=1)).isoformat(), kw), one=True)
+        if p and (p["how"] or "") != "crew":
+            return False, _ts(p["in_at"])
     if r:
+        if how == "in" and (r["how"] or "") == "crew":          # аввал станокка ёзилган, энди ўзи тасдиқлади
+            A.db().execute("UPDATE k_att SET how='in' WHERE day=? AND kw=?", (day, kw))
+            A.db().commit()
+            try:
+                mark_tabel(kw, day, mark)
+                if A.q("SELECT 1 FROM raspil_job WHERE day=? AND (op_id=? OR helper_id=?) LIMIT 1", (day, kw, kw), one=True):
+                    sync_kpi(day)
+            except Exception:
+                A.errlog.exception("tabel")
+            return True, at
         return False, _ts(r["in_at"])
-    A.db().execute("INSERT OR IGNORE INTO k_att(day, kw, in_at, rw_id) VALUES(?,?,?,?)", (day, kw, _fmt(at), rw_id))
+    A.db().execute("INSERT OR IGNORE INTO k_att(day, kw, in_at, rw_id, how) VALUES(?,?,?,?,?)", (day, kw, _fmt(at), rw_id, how))
     A.db().commit()
+    if how == "crew" and att_strict(day):
+        for w in A.q("SELECT id FROM ready_workers WHERE kw_id=?", (kw,)):
+            _notify(w["id"], ATT_WARN)
+        return True, at
     try:
         mark_tabel(kw, day, mark)
     except Exception:
@@ -629,7 +674,7 @@ def start_crew_ids(rw, machine, op, helper, msg_id=None, at=None, text="", unkno
     db.commit()
     for kw in (op, helper):
         if kw:
-            att_in(kw, rw.get("id"), at, "м" if machine in ("kromka", "oval", "utol") else None if machine in WORK else "ли")
+            att_in(kw, rw.get("id"), at, "м" if machine in ("kromka", "oval", "utol") else None if machine in WORK else "ли", how="crew")
     hrs = cfg("raspil_shift_hours")
     if machine in WORK:
         what = "кромка" if machine in ("kromka", "oval") else MACHINES[machine].split(" (")[0].lower()
@@ -748,7 +793,7 @@ def join_crew(rw, machine, role, at=None):
                      (at.date().isoformat(), _fmt(at), op, hp, rw["id"], None, f"{wname(kw)} кирди ({'бош оператор' if role == 'op' else 'ёрдамчи'})",
                       machine)).lastrowid
     db.commit()
-    att_in(kw, rw.get("id"), at, "м" if machine in ("kromka", "oval", "utol") else None if machine in WORK else "ли")
+    att_in(kw, rw.get("id"), at, "м" if machine in ("kromka", "oval", "utol") else None if machine in WORK else "ли", how="crew")
     return True, crew_text(A.q("SELECT * FROM raspil_crew WHERE id=?", (cid,), one=True))
 
 
@@ -3326,7 +3371,7 @@ def sync_kpi(day):
     for kw in involved | set(tot):
         if is_test_kw(kw):
             continue                                      # синов ишчиси — ойликка ёзилмайди
-        t = tot.get(kw, TOT0)
+        t = tot.get(kw, TOT0) if att_ok(kw, day) else TOT0      # «Ишга келдим» тасдиқланмаган кун — ишламаган (KPI йўқ)
         for kind, shift, v, rate in (("raspil", "d", t["d"], 0), ("raspil", "n", t["n"], 0), (M45_KIND, "d", t["m45"], m45rate),
                                      (PRIS_KIND, "d", t["pp"], cfg("pris_rate")), (PRIS_PCT_KIND, "d", t["ps"], cfg("pris_pct") / 100),
                                      ("kromka", "d", t["km_d"], cfg("kromka_rate")), ("kromka", "n", t["km_n"], cfg("kromka_rate")),
@@ -3354,6 +3399,8 @@ def resync_month(ym):
     for d in days:
         sync_kpi(d)
     for r in A.q("SELECT day, kw FROM k_att WHERE day LIKE ?", (ym + "-%",)):
+        if not att_ok(r["kw"], r["day"]):
+            continue                                      # қатъий кун: «Ишга келдим» тасдиқланмаган — табел йўқ
         try:
             mark_tabel(r["kw"], r["day"], only_existing=True)
         except Exception:

@@ -791,4 +791,19 @@ with A.app.app_context():
         B.retry_photos(force=True)
     assert A.q("SELECT state FROM raspil_photo_retry WHERE file_id='slow2'", one=True)[0] == "fail" and "Қайта юборинг" in last()["text"]
     B.requests.get = lambda *a, **k: FakeResp()
+    # 02.12 (эгаси): декабрдан — «Ишга келдим» тасдиқланмаса, у кун ишламаган: станокка ёзилганда огоҳлантириш, тасдиқласа — KPI қайтади
+    A.set_settings(att_strict_from=date.today().isoformat())
+    KS = A.db().execute("INSERT INTO k_workers(name, salary, active) VALUES('Сардор КС',0,1)").lastrowid
+    A.db().execute("INSERT INTO ready_workers(id, name, phone, created_at, role, kw_id, active, bot_uid) VALUES(9911,'Сардор КС','998900009911',?,'raspil',?,1,7791)",
+                   (A.now(), KS)); A.db().commit()
+    n2 = len(sent)
+    ok, tx = P.join_crew(dict(id=9911, kw_id=KS, name="Сардор КС"), "utol", "op"); assert ok, tx
+    w_ = [p_ for m_, p_ in sent[n2:] if m_ == "sendMessage" and p_["chat_id"] == 7791]
+    assert w_ and "тасдиқланмаган" in w_[0]["text"] and not P.att_ok(KS, date.today().isoformat()), w_
+    u2 = lambda **k: dict(dict(message_id=k.pop("mid", 1), chat={"id": 7791, "type": "private"}, **{"from": {"id": 7791}}), **k)
+    B.handle_update({"message": u2(text=B.B_IN)})
+    assert "ишга келдингиз" in [p_ for m_, p_ in sent if m_ == "sendMessage" and p_["chat_id"] == 7791][-1]["text"] and P.att_ok(KS, date.today().isoformat())
+    B.handle_update({"message": u2(text=B.B_IN)})
+    assert "белгилангансиз" in [p_ for m_, p_ in sent if m_ == "sendMessage" and p_["chat_id"] == 7791][-1]["text"]
+    A.set_settings(att_strict_from="")
 print("RASPIL BOT OK")

@@ -381,3 +381,30 @@ with A.app.app_context():
                                                           "JOIN k_kpi_mcols m ON m.col_id=c.id AND m.ym=k.ym WHERE c.worker_id=? AND k.ym='2030-03'", (RV,))}
     assert got == {"rover": (300000, 0.1), "rover_self": (50000, 0.2)}, got
 print("ROVER PCT OK")
+
+# 02.12 (эгаси): декабрдан — «Ишга келдим» тасдиқланмаган кун ишламаган ҳисобланади (KPI йўқ); ярим тундан кейинги давом — кечаги кунга
+with A.app.app_context():
+    db = A.db(); A.set_settings(att_strict_from="2030-04-01")
+    AT = db.execute("INSERT INTO k_workers(name, salary, active) VALUES('АТ',0,1)").lastrowid
+    db.commit()
+    assert P.att_ok(AT, "2030-03-31") and not P.att_ok(AT, "2030-04-02")          # қатъийдан олдин — ҳамиша
+    new, _ = P.att_in(AT, None, datetime(2030, 4, 2, 9, 30), how="crew")
+    assert new and not P.att_ok(AT, "2030-04-02")                                  # станокка ёзилди, лекин тасдиқламади
+    db.execute("INSERT INTO raspil_job(at, day, op_id, sheets, status, machine, text) VALUES('2030-04-02 10:00:00','2030-04-02',?,7,'ok','arra','')", (AT,))
+    db.commit(); P.sync_kpi("2030-04-02")
+    kq = lambda d: A.q("SELECT COALESCE(SUM(k.qty),0) q FROM k_kpi k JOIN k_kpi_cols c ON c.id=k.col_id WHERE c.worker_id=? AND k.ym='2030-04' AND k.day=?",
+                       (AT, d), one=True)["q"]
+    assert kq(2) == 0
+    new, _ = P.att_in(AT, None, datetime(2030, 4, 2, 11, 0))                       # «Ишга келдим» босди — KPI қайтади
+    assert new and P.att_ok(AT, "2030-04-02") and kq(2) == 7, kq(2)
+    # ярим тундан кейин станокка ёзилди (кечаги смена давоми) — янги кунга белги ҳам, огоҳлантириш ҳам йўқ
+    new, _ = P.att_in(AT, None, datetime(2030, 4, 3, 2, 0), how="crew")
+    assert not new and not A.q("SELECT 1 FROM k_att WHERE kw=? AND day='2030-04-03'", (AT,), one=True)
+    db.execute("INSERT INTO raspil_job(at, day, op_id, sheets, status, machine, text) VALUES('2030-04-03 02:30:00','2030-04-03',?,3,'ok','arra','')", (AT,))
+    db.commit()
+    assert P.att_ok(AT, "2030-04-03")
+    db.execute("INSERT INTO raspil_job(at, day, op_id, sheets, status, machine, text) VALUES('2030-04-03 10:00:00','2030-04-03',?,3,'ok','arra','')", (AT,))
+    db.commit()
+    assert not P.att_ok(AT, "2030-04-03")                                          # кундузи ҳам ишлади, лекин тасдиқламади
+    A.set_settings(att_strict_from="")
+print("ATT STRICT OK")

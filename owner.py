@@ -132,7 +132,7 @@ def shop_text(d, short=False):
     day = d.isoformat()
     rows = P.machine_totals(day)
     att = A.q("SELECT a.kw FROM k_att a WHERE a.day=?", (day,))
-    att = [r["kw"] for r in att if not P.is_test_kw(r["kw"])]
+    att = [r["kw"] for r in att if not P.is_test_kw(r["kw"]) and P.att_ok(r["kw"], day)]   # «Ишга келдим» тасдиқланганлар
     out = [f"🏭 Цех: ишга келди {len(att)} киши"]
     by = {}
     for t in rows:
