@@ -2150,6 +2150,12 @@ def scheduler_tick(dt=None):
         if row:
             set_settings(fx_auto_date=dt.date().isoformat())
         done.append("rate")
+    for c in campaign_due(dt):                          # 02.12: бир марталик хабарлар (оддий эслатмадан олдин — шу куни такрорланмасин)
+        try:
+            run_campaign(c, dt.date())
+            done.append("campaign")
+        except Exception:
+            errlog.exception("campaign %s", c.get("id"))
     if client_sms_due(dt):
         n = run_reminders(dt.date())
         set_settings(sms_last_run=dt.date().isoformat(), sms_last_run_at=now(), sms_last_run_count=n)
@@ -3844,11 +3850,63 @@ def tenant_reminder_targets(today=None):
 
 def run_client_reminders(today=None):
     n = 0
+    if (today or date.today()).isoformat() <= camp_debt_until():
+        return 0                       # 02.12: қарз кампанияси давомида оддий эслатма юборилмайди (кампания хабари ўрнига кетади)
     for x in reminder_targets(today):
         if not x["skip"]:
             ch, _ = deliver("reminder", x["text"], client=x["r"], commit=False)
             n += 1 if ch else 0
     db().commit()
+    return n
+
+# ---------------------------------------------------------------- бир марталик хабарлар (кампаниялар, 02.12 эгаси)
+# camp_json: [{"id": "...", "kind": "debt"|"all", "dates": ["2026-12-03", ...], "text": "... {date} ... {amount} ..."}]
+# debt — қарздор мижозлар (оддий эслатма қоидалари: остона, ўчирилган, Telegram'и йўқ — ўтказилади), матнда ўз суммаси;
+# all — ҳамма фаол мижоз (эслатмаси ўчирилгандан ташқари). Вақти — эслатма соати (sms_time), бир кунда бир марта.
+def campaigns():
+    try:
+        v = json.loads(get_setting("camp_json", "") or "[]")
+    except ValueError:
+        return []
+    return [c for c in v if isinstance(c, dict) and c.get("id") and c.get("kind") in ("debt", "all") and (c.get("text") or "").strip()]
+
+def camp_debt_until():
+    ds = [d for c in campaigns() if c["kind"] == "debt" for d in c.get("dates") or []]
+    return max(ds) if ds else ""
+
+def _camp_done():
+    try:
+        return json.loads(get_setting("camp_done", "") or "{}")
+    except ValueError:
+        return {}
+
+def campaign_due(dt):
+    h, mi = sms_time()
+    if (dt.hour, dt.minute) < (h, mi):
+        return []
+    d, done = dt.date().isoformat(), _camp_done()
+    return [c for c in campaigns() if d in (c.get("dates") or []) and d not in done.get(c["id"], [])]
+
+def run_campaign(c, today=None):
+    today = today or date.today()
+    v, n = {"date": ddmm(today)}, 0
+    if c["kind"] == "debt":
+        for x in reminder_targets(today):
+            if x["skip"]:
+                continue
+            ch, _ = deliver("reminder", fill(c["text"], dict(v, amount=usd(client_usd_balance(x["r"]["id"])))), client=x["r"], commit=False)
+            n += 1 if ch else 0
+    else:
+        for r in q("SELECT * FROM clients WHERE active=1 AND sms_enabled=1 AND is_demo=0 ORDER BY name"):
+            if not predict_channel(r, False)[0] and not (r["tg_chat"] or "").strip():
+                continue
+            ch, _ = deliver("manual", fill(c["text"], v), client=r, commit=False)
+            n += 1 if ch else 0
+    done = _camp_done()
+    done.setdefault(c["id"], []).append(today.isoformat())
+    set_settings(camp_done=json.dumps(done, ensure_ascii=False))
+    db().commit()
+    log.info("campaign %s %s: %s", c["id"], today, n)
     return n
 
 def run_reminders(today=None):
