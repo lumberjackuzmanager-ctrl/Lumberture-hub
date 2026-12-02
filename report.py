@@ -17,6 +17,28 @@ _LAT, _CYR = "AaBCcEeHKMOoPpTXxYy", "АаВСсЕеНКМОоРрТХхУу"
 _TO_CYR, _TO_LAT = str.maketrans(_LAT, _CYR), str.maketrans(_CYR, _LAT)
 
 
+# 02.12 (эгаси): мижоз «накладной», «nakladnoy» ёки рақамини («7210») ёзса — шу накладной расми юборилади
+NAKL_WORD = re.compile(r"накладн|nakladn|накл\b|nakl\b", re.I)
+NAKL_NUM = re.compile(r"(?<!\d)(\d{3,6})(?!\d)")
+NAKL_ONLY = re.compile(r"^\W*(?:№|#|n|N)?\s*(\d{3,5})\W*$")
+
+
+def nakl_request(text):
+    """-> None (сўров эмас) | (True, рақам ёки None). «накладной/nakladnoy …» (рақам бўлса — шу) ёки ёлғиз 3–5 хонали рақам
+    (телефон, сумма эмас)."""
+    t = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", text or "").strip()
+    if len(t) > 80:
+        return None
+    for v in (t, t.translate(_TO_CYR), t.translate(_TO_LAT)):
+        if NAKL_WORD.search(v):
+            m = NAKL_NUM.search(v)
+            return True, (m.group(1) if m else None)
+        m = NAKL_ONLY.match(v)
+        if m:
+            return True, m.group(1)
+    return None
+
+
 def is_request(text):
     t = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", text or "").strip()
     return any(REPORT_RE.match(v) for v in (t, t.translate(_TO_CYR), t.translate(_TO_LAT)))
@@ -29,14 +51,22 @@ T = {
                cols=("Sana", "Hujjat", "Olindi, $", "To'landi, so'm", "To'landi, $", "To'lov jami, $", "Qarz qoldig'i, $"),
                inv="Nakladnoy №", pay="Kassaga to'lov", ret="Kassadan qaytarildi", other="Boshqa", rate="kurs",
                empty="Bu davrda harakat bo'lmagan", note="Qarz qoldig'i: musbat — sizning qarzingiz, minus — hisobingizdagi pul. Barcha summalar $ da (so'm — kun kursi bo'yicha).",
-               caption="{name}, so'nggi {days} kunlik hisobotingiz (PDF). Hozirgi qarz: {debt}.", start="Davr boshi"),
+               caption="{name}, so'nggi {days} kunlik hisobotingiz (PDF). Hozirgi qarz: {debt}.", start="Davr boshi",
+               nk_cap="{name}, №{no} nakladnoyingiz ({date}).",
+               nk_none="Kechirasiz, №{no} nakladnoy sizning nomingizda topilmadi. Savollar böyiça: {phone}",
+               nk_empty="Kechirasiz, sizning nomingizda nakladnoy topilmadi. Savollar böyiça: {phone}",
+               nk_unknown="Kechirasiz, raqamingiz bazamizda topilmadi. Nakladnoy uchun telefon qiling: {phone}"),
     "ru": dict(title="Отчёт (акт сверки)", client="Клиент", period="Период", made="Сформирован", open="Долг на начало периода",
                taken="Получено товаров и услуг", paid="Оплачено", paid_cash="в кассу", paid_real="в накладной (реализация)",
                close="Текущий долг", adv="На вашем счёте", none="Долга нет",
                cols=("Дата", "Документ", "Получено, $", "Оплата, сум", "Оплата, $", "Оплата всего, $", "Остаток долга, $"),
                inv="Накладная №", pay="Оплата в кассу", ret="Возврат из кассы", other="Прочее", rate="курс",
                empty="За период движений нет", note="Остаток долга: плюс — ваш долг, минус — деньги на вашем счёте. Все суммы в $ (сумы — по курсу дня).",
-               caption="{name}, ваш отчёт за последние {days} дней (PDF). Текущий долг: {debt}.", start="Начало периода"),
+               caption="{name}, ваш отчёт за последние {days} дней (PDF). Текущий долг: {debt}.", start="Начало периода",
+               nk_cap="{name}, ваша накладная №{no} от {date}.",
+               nk_none="Извините, накладная №{no} на ваше имя не найдена. По вопросам: {phone}",
+               nk_empty="Извините, накладных на ваше имя не найдено. По вопросам: {phone}",
+               nk_unknown="Извините, ваш номер не найден в нашей базе. По накладной звоните: {phone}"),
 }
 
 
@@ -277,17 +307,19 @@ async def _scan(c, since_ts, seen, skip_users):
         if not (d.is_user or d.is_group):
             continue
         msgs = await c.get_messages(d.entity, min_id=last, limit=15)
-        hit = other = None
+        hit = other = nk = None
         fresh = time.time() - AUTO_FRESH_SEC
         for x in sorted(msgs, key=lambda x: x.id):
             if x.out or not x.date or x.date.timestamp() < since_ts:
                 continue
             if is_request(x.raw_text):
                 hit = x.id
+            elif d.is_user and nakl_request(x.raw_text):
+                nk = (x.id, nakl_request(x.raw_text)[1])       # накладной сўрови (фақат шахсий чат)
             elif d.is_user and x.date.timestamp() >= fresh and not _service(d.entity):
                 other = x.id                             # бошқа сўз, овоз, видео, расм — автожавоб учун (фақат шахсий чат)
         out.append(dict(key=key, user=d.is_user, eid=d.entity.id, phone=getattr(d.entity, "phone", "") or "",
-                        title=d.name or "", hit=hit, other=other, max_id=m.id))
+                        title=d.name or "", hit=hit, other=other, nk=nk, max_id=m.id))
     return out
 
 
@@ -310,11 +342,41 @@ def autoreply_due(peer):
     return not A.scalar("SELECT 1 FROM report_log WHERE via='autoreply' AND status='sent' AND peer LIKE ? AND at>=?", (peer + " %", since))
 
 
-async def _send(c, eid, path, cap, reply_to=None, text=None):
+async def _send(c, eid, path, cap, reply_to=None, text=None, doc=True):
     ent = await c.get_input_entity(eid)
     if text:
         return await c.send_message(ent, text, reply_to=reply_to)
-    return await c.send_file(ent, path, caption=cap, reply_to=reply_to, force_document=True)
+    return await c.send_file(ent, path, caption=cap, reply_to=reply_to, force_document=doc)
+
+
+def _phone():
+    return A.get_setting("contact_phone") or A.blank_firm()["phone"]
+
+
+def nakl_find(c, no):
+    """Мижознинг проведен накладнойи (платформа): рақам бўйича ёки охиргиси. -> erp_docs қатори | None"""
+    cid = client_cid(c)
+    if not cid:
+        return None
+    if no:
+        return A.q("SELECT * FROM erp_docs WHERE kind='sale' AND status='posted' AND CAST(no AS INTEGER)=? AND client=? ORDER BY id DESC",
+                   (int(no), cid), one=True)
+    return A.q("SELECT * FROM erp_docs WHERE kind='sale' AND status='posted' AND client=? ORDER BY date DESC, id DESC", (cid,), one=True)
+
+
+def nakl_answer(c, no):
+    """-> (расм йўли ёки None, матн/изоҳ, ҳолат)"""
+    w = T.get(A.lang_of(c) if c else "uz", T["ru"])
+    if c is None or not client_cid(c):
+        return None, w["nk_unknown"].format(phone=_phone()), "unknown"
+    d = nakl_find(c, no)
+    if d is None:
+        return None, (w["nk_none"].format(no=no, phone=_phone()) if no else w["nk_empty"].format(phone=_phone())), "notfound"
+    import c1
+    img = c1.invoice_image(f"pf:{d['id']}", c)
+    dd = str(d["date"])[:10]
+    cap = w["nk_cap"].format(name=c["name"], no=d["no"], date=f"{dd[8:10]}.{dd[5:7]}.{dd[:4]}")
+    return img, cap, ("sent" if img else "noimage")
 
 
 def find_client(item):
@@ -361,6 +423,32 @@ def poll(force=False):
                            (it["key"], it["max_id"]))
         auto = autoreply_text()
         for it in found:
+            if not it["hit"] and it.get("nk") and it["user"] and A.get_setting("nakl_reply_on", "1") == "1":
+                c = find_client(it)
+                mid, no = it["nk"]
+                st_, info = "sent", no or "охирги"
+                try:
+                    today = date.today().isoformat()
+                    cnt = A.scalar("SELECT COUNT(*) FROM report_log WHERE via='nakl' AND status='sent' AND peer LIKE ? AND at>=?",
+                                   (it["key"] + " %", today)) or 0
+                    if cnt >= int(A.parse_float(A.get_setting("nakl_daily_max", "10"), 10)):
+                        st_, info = "limit", f"бугун {cnt} та"
+                    else:
+                        img, txt, st_ = nakl_answer(c, no)
+                        if img:
+                            snd.call(api_id, api_hash, lambda cl: _send(cl, it["eid"], img, txt, mid, doc=False))
+                            st_ = "sent"
+                        else:
+                            snd.call(api_id, api_hash, lambda cl: _send(cl, it["eid"], None, None, mid, txt))
+                    n += 1
+                except Exception as e:
+                    A.errlog.exception("nakl send")
+                    st_, info = "error", repr(e)[:300]
+                mark(it)
+                A.db().execute("INSERT INTO report_log(at,client_id,peer,via,status,info) VALUES(?,?,?,?,?,?)",
+                               (A.now(), c["id"] if c else None, it["key"] + " " + it["title"][:40], "nakl", st_, info))
+                A.db().commit()
+                continue
             if not it["hit"] and it.get("other") and auto and it["user"] and autoreply_due(it["key"]):
                 # 01.12 (эгаси): ҳисобот сўзларидан бошқа сўз, овоз, видео, расм — бу хабарнома аккаунти; савол, шикоят, таклиф учун рақамлар
                 st_, info = "sent", ""

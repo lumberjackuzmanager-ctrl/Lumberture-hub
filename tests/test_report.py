@@ -123,4 +123,31 @@ with A.app.app_context():
     fc.dialogs[0]._m.append(M(5, "яна савол")); fc.dialogs[0].message = fc.dialogs[0]._m[-1]
     R.poll(force=True)
     assert len(fc.texts) == 1 and fc.texts[0][0] == 7001              # муддат ўтгач — яна
+# накладной (02.12, эгаси): «накладной», «nakladnoy» ёки рақам — ўз накладнойи расм бўлиб; бегонаси — йўқ
+for t_, exp in (("накладной", (True, None)), ("Nakladnoy 7210", (True, "7210")), ("7210", (True, "7210")), ("7210 накладной керак", (True, "7210")),
+                ("998901234567", None), ("500000", None), ("салом", None), ("hisobot", None)):
+    assert R.nakl_request(t_) == exp, (t_, R.nakl_request(t_))
+with A.app.app_context():
+    fc.files.clear(); fc.texts.clear()
+    A.set_settings(autoreply_on="0")
+    cl2 = A.q("SELECT * FROM clients WHERE id=?", (nid2,), one=True); cid2 = R.client_cid(cl2)
+    for no_, cl_, dt_ in (("7209", cid2, "2026-11-20"), ("7210", cid2, "2026-11-28"), ("7211", "ZZZ", "2026-11-29")):
+        A.db().execute("INSERT INTO erp_docs(kind,no,date,client,status,src) VALUES('sale',?,?,?,'posted','pf')", (no_, dt_, cl_))
+    A.db().commit()
+    png = os.path.join(tmp, "n.png"); open(png, "wb").write(b"png")
+    _ii = c1.invoice_image; c1.invoice_image = lambda iddoc, client=None, out_dir=None: png
+    fc.dialogs = [D(E(4242), [M(30, "накладной")]), D(E(7101, "998977777777"), [M(1, "7210")])]
+    R.poll(force=True)
+    assert len(fc.files) == 1 and fc.files[0][0] == 4242 and fc.files[0][3] == 30 and "7210" in fc.files[0][2], fc.files   # охиргиси
+    assert len(fc.texts) == 1 and fc.texts[0][0] == 7101, fc.texts                                                       # нотаниш рақам
+    fc.files.clear(); fc.texts.clear()
+    fc.dialogs = [D(E(4242), [M(30, "накладной"), M(31, "7209"), M(32, "Nakladnoy 7211")])]
+    R.poll(force=True)
+    assert not fc.files and len(fc.texts) == 1 and "7211" in fc.texts[0][1], (fc.files, fc.texts)                     # бегона накладной — йўқ
+    fc.dialogs = [D(E(4242), [M(30, "накладной"), M(31, "7209"), M(32, "Nakladnoy 7211"), M(33, "7209")])]
+    fc.dialogs[0].message = fc.dialogs[0]._m[-1]; fc.texts.clear()
+    R.poll(force=True)
+    assert len(fc.files) == 1 and "7209" in fc.files[0][2], fc.files
+    assert A.scalar("SELECT COUNT(*) FROM report_log WHERE via='nakl' AND status='sent'") == 2
+    c1.invoice_image = _ii
 print("REPORT TESTS PASSED")
