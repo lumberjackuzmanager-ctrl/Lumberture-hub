@@ -115,6 +115,12 @@ with A.app.app_context():
     con.execute("UPDATE erp_docs SET kroychi=? WHERE id=?", (5, d["id"])); con.commit()
     kr = P.pf_kroy_docs(ym)
     assert kr and kr[0]["main"] == 3.0 and kr[0]["hdf"] == 2.0, kr          # распил сонидан (лист сонидан эмас, эгаси 25.10)
+    # 02.12 (эгаси): қатъий кунда кройчи ҳам «Ишга келдим» тасдиқлаши керак — тасдиқламаса шу кунги крой ҳисобланмайди
+    A.set_settings(att_strict_from="2000-01-01")
+    assert 5 not in P.kroy_month(ym)
+    P.att_in(5, None, datetime.datetime.now())
+    assert P.kroy_month(ym)[5]["sh_main"] == 3.0
+    A.set_settings(att_strict_from="")
 
     # накладнойсиз иш (телефон ёзилган) → платформа накладнойига автомат уланади
     meta = P._pf_sales_meta(datetime.date.today() - datetime.timedelta(days=2))

@@ -637,6 +637,8 @@ def att_in(kw, rw_id=None, at=None, mark=None, how="in"):
         return True, at
     try:
         mark_tabel(kw, day, mark)
+        if att_strict(day) and A.q("SELECT 1 FROM erp_docs WHERE kroychi=? AND substr(date,1,10)=? LIMIT 1", (kw, day), one=True):
+            kroy_sync(day[:7])                         # кройчи кечроқ тасдиқлади — шу кунги крой KPI'га қайтади
     except Exception:
         A.errlog.exception("tabel")
     return True, at
@@ -2492,6 +2494,8 @@ def kroy_month(ym):
     pf_nos = {str(x["no"]) for x in pf}
     a_main, a_hdf = cfg("kroy_m2_main") or 5.796, cfg("kroy_m2_hdf") or 5.796
     for x in pf:                                       # платформа накладнойи: «Кройчи» танланган — распил сони накладнойдан
+        if not att_ok(x["kw"], x["day"]):
+            continue                                   # 02.12 (эгаси): декабрдан кройчи ҳам «Ишга келдим» тасдиқлаши керак
         sm, sh = x["main"], x["hdf"]
         o = out[x["kw"]]
         o["docs"] += 1; o["m2_main"] += sm * a_main; o["m2_hdf"] += sh * a_hdf; o["sh_main"] += sm; o["sh_hdf"] += sh
@@ -2500,7 +2504,7 @@ def kroy_month(ym):
         o["rows"].append(dict(id=0, at=x["day"], iddoc="pf", doc_no=x["no"], day=x["day"], client=x["client"], m2_main=sm * a_main, m2_hdf=sh * a_hdf,
                               sh_main=sm, sh_hdf=sh, pay=sm * r_main + sh * r_hdf, src="pf"))
     for r in A.q("SELECT * FROM raspil_kroy WHERE status='ok' AND day LIKE ? ORDER BY at", (ym + "-%",)):
-        if str(r["doc_no"]) in pf_nos:
+        if str(r["doc_no"]) in pf_nos or not att_ok(r["kw_id"], r["day"]):
             continue                                   # бот ва платформа — бир накладной икки марта ҳисобланмайди
         sm, sh = kroy_sheets(r["m2_main"], r["m2_hdf"])
         o = out[r["kw_id"]]
