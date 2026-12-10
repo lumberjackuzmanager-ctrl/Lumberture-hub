@@ -8,6 +8,7 @@ A = None
 P = None
 
 GROUPS = {"wage": "ойлик/аванс", "sheet": "лист учун", "edge": "кромка учун", "exp": "харажат", "owner": "шериклар", "svc": "ташқи хизмат"}
+NC_GROUPS = dict(GROUPS, other="бошқа", tocash="кассага ўтказма")
 WD = ["Душанба", "Сешанба", "Чоршанба", "Пайшанба", "Жума", "Шанба", "Якшанба"]
 
 
@@ -60,6 +61,41 @@ def kassa_day(d):
     return dict(o=o, mc=mc, upd=(r["updated_at"] if r else None))
 
 
+def noncash_day(d):
+    """Шу кундаги нақдсиз тўловлар (картадан / банкдан, кассадаги «нақдсиз» қисм): {тур: dict(v=[сўм,$], who=[(ном, [сўм,$])])}.
+    Нақд кассага кирмайди — хабарда алоҳида пастда (10.12, эгаси)."""
+    out = {}
+    try:
+        rows = A.q("SELECT kind, ref_id, uzs, usd FROM k_noncash WHERE ym=? AND day=? ORDER BY id", (d.isoformat()[:7], d.day))
+    except Exception:
+        return out
+    names = {}
+    if any(r["kind"] == "wage" for r in rows):
+        names = {r["id"]: r["name"] for r in A.q("SELECT id, name FROM k_workers")}
+    for r in rows:
+        if not (abs(r["uzs"] or 0) >= 0.5 or abs(r["usd"] or 0) >= 0.005):
+            continue
+        g = out.setdefault(r["kind"], dict(v=[0.0, 0.0], who=[]))
+        g["v"][0] += r["uzs"] or 0; g["v"][1] += r["usd"] or 0
+        if r["kind"] == "wage" and r["ref_id"] in names:
+            g["who"].append((names[r["ref_id"]], [r["uzs"] or 0, r["usd"] or 0]))
+    return out
+
+
+def noncash_text(d):
+    nc = noncash_day(d)
+    if not nc:
+        return ""
+    tot = [sum(g["v"][0] for g in nc.values()), sum(g["v"][1] for g in nc.values())]
+    out = ["💳 Нақдсиз тўловлар (карта / банкдан)", f"− Жами: {pair(tot)}"]
+    for k, g in nc.items():
+        line = f"   · {NC_GROUPS.get(k, k)}: {pair(g['v'])}"
+        if g["who"]:
+            line += " (" + ", ".join(f"{n} {pair(v).replace(' сўм', '')}" for n, v in g["who"]) + ")"
+        out.append(line)
+    return "\n".join(out)
+
+
 def fingerprint(d):
     """Кассанинг шу кундаги ҳолати (ўзгаришни топиш учун)."""
     k = kassa_day(d)
@@ -69,6 +105,10 @@ def fingerprint(d):
     f = dict(inc=[round(x, 2) for x in o["inc"]], out=[round(x, 2) for x in o["out"]], end=[round(x, 2) for x in o["end"]],
              fact=[round(x, 2) for x in o["fact"]] if o["fact"] is not None else None,
              g={g: [round(x, 2) for x in v] for g, v in o["groups"].items() if abs(v[0]) >= 0.5 or abs(v[1]) >= 0.005})
+    f["v"] = 2                                                     # 2 — нақдсиз ҳам ҳисобга олинади (10.12)
+    nc = {k: [round(x, 2) for x in g["v"]] for k, g in noncash_day(d).items()}
+    if nc:
+        f["nc"] = nc
     return f
 
 
@@ -93,6 +133,9 @@ def kassa_text(d):
         out.append("Факт ҳали киритилмаган.")
     if k["upd"]:
         out.append(f"Охирги ўзгариш: {k['upd'][11:16]}")
+    nct = noncash_text(d)
+    if nct:
+        out += ["", nct]
     return "\n".join(out)
 
 
@@ -321,6 +364,10 @@ def _diff(old, new):
     for g in sorted(set(ga) | set(gb)):
         if ga.get(g) != gb.get(g):
             out.append(f"  · {GROUPS.get(g, g)}: {pair(ga[g]) if g in ga else '—'} → {pair(gb[g]) if g in gb else '—'}")
+    na, nb = (old or {}).get("nc", {}), (new or {}).get("nc", {})
+    for g in sorted(set(na) | set(nb)):
+        if na.get(g) != nb.get(g):
+            out.append(f"Нақдсиз · {NC_GROUPS.get(g, g)}: {pair(na[g]) if g in na else '—'} → {pair(nb[g]) if g in nb else '—'}")
     return out
 
 
@@ -342,6 +389,10 @@ def tick(now=None):
             continue
         old = json.loads(raw or "null")
         new = fingerprint(d)
+        if old and new and "v" not in old:          # 10.12 гача сақланган ҳолат (нақдсизсиз) — ўрнатишда эски кунлар учун ортиқча хабар кетмасин
+            old["v"] = new["v"]
+            if "nc" in new:
+                old["nc"] = new["nc"]
         if new == old:
             continue
         A.set_settings(**{_snap_key(d): json.dumps(new)})
