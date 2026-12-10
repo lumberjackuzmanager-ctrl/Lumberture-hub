@@ -554,10 +554,22 @@ def staff_calc(ym, avg, per_worker, _depth=0):
     return rows
 
 # ---------------------------------------------------------------- нақдсиз ҳисоблар (карта, банк, инвестиция)
-def accounts():
-    """Нақд кассадан бошқа ҳисоблар (erp_accounts). Жадвал йўқ бўлса — бўш."""
+def day_accs(d, noncash=()):
+    """Касса кунидаги «Карта / банк / инвестиция» жадвали: фаол ҳисоблар + ўчирилгани, агар шу куни қолдиғи ёки ҳаракати бўлса
+    (10.12, эгаси: «0311 ва 1344 ни олиб ташладим — бу жойдан учмади»)."""
+    used = {x["acc_id"] for x in noncash or [] if "acc_id" in x.keys()} if noncash else set()
+    out = []
+    for a in accounts(all_=True):
+        x = acc_day(a, d)
+        if a["active"] or a["id"] in used or any(abs(v) >= 0.005 for k in ("start", "inc", "out", "end") for v in x[k]):
+            out.append(x)
+    return out
+
+
+def accounts(all_=False):
+    """Нақд кассадан бошқа ҳисоблар (erp_accounts). all_ — ўчирилганлари ҳам (эски кунлардаги ёзувлар учун). Жадвал йўқ бўлса — бўш."""
     try:
-        return A.q("SELECT * FROM erp_accounts WHERE kind<>'cash' AND active=1 ORDER BY sort, id")
+        return A.q("SELECT * FROM erp_accounts WHERE kind<>'cash'" + ("" if all_ else " AND active=1") + " ORDER BY sort, id")
     except Exception:
         return []
 
@@ -1133,7 +1145,7 @@ def register(app_module):
         return render_template("kassa_day.html", **ctx(ym, d=d, mc=mc, o=o, r=r, vals=vals, ncm=ncm,
                                                       pfday=bool(A.get_setting("c1_cutover", "")) and f"{ym}-{d:02d}" >= A.get_setting("c1_cutover", ""), rate=rate, groups=groups, staff=staff,
                                                       onec=oc1 if oc1 is not None else onec_day(date(*ym_parse(ym), d)), kclosed=kclosed,
-                                                      accs=[acc_day(a, date(*ym_parse(ym), d)) for a in accounts()], nc=[dict(x) for x in o.get("noncash", [])],
+                                                      accs=day_accs(date(*ym_parse(ym), d), o.get("noncash", [])), nc=[dict(x) for x in o.get("noncash", [])],
                                                       kclosed_text=A.closed_text(date(*ym_parse(ym), d)) if kclosed else "",
                                                       kver=(A.q("SELECT updated_at FROM k_days WHERE ym=? AND day=?", (ym, d), one=True) or {"updated_at": ""})["updated_at"] or ""))
 
@@ -1219,7 +1231,7 @@ def register(app_module):
                 db.execute("DELETE FROM k_cells WHERE ym=? AND day=? AND kind=? AND ref_id=?", (ym, d, kind, rid))
         if "nc_acc_present" in f:                      # нақдсиз тўловлар (картадан/банкдан)
             db.execute("DELETE FROM k_noncash WHERE ym=? AND day=?", (ym, d))
-            accs_ok = {a["id"] for a in accounts()}
+            accs_ok = {a["id"] for a in accounts(all_=True)}
             kinds, refs, uz, us, notes = f.getlist("nc_kind"), f.getlist("nc_ref"), f.getlist("nc_uzs"), f.getlist("nc_usd"), f.getlist("nc_note")
             for i, acc in enumerate(f.getlist("nc_acc")):
                 try:

@@ -3,14 +3,15 @@
 {% block content %}
 <h1>Ҳисоблар ва тўлов турлари</h1>
 <div class="card tablewrap"><h2>Ҳисоблар қолдиғи</h2>
-<table><thead><tr><th>Ҳисоб</th><th>Тури</th><th class="r">сўм</th><th class="r">$</th><th>1С'даги «мижоз»и</th><th>Бошланғич қолдиқ</th></tr></thead><tbody>
+<table><thead><tr><th>Ҳисоб</th><th>Тури</th><th class="r">сўм</th><th class="r">$</th><th>1С'даги «мижоз»и</th><th>Бошланғич қолдиқ</th><th></th></tr></thead><tbody>
 {% for b in bal %}<tr class="{{ 'inactive' if not b.acc.active }}"><td><b>{{ b.acc.name }}</b></td><td class="small muted">{{ ACC_KINDS.get(b.acc.kind, b.acc.kind) }}</td>
   {% if b.acc.kind == 'cash' or b.opened %}<td class="r nowrap">{{ b.uzs|som }}</td><td class="r nowrap">{{ b.usd|usd }}</td>{% else %}<td colspan="2" class="r muted small">бошланғич қолдиқни киритинг →</td>{% endif %}
   <td>{% if b.acc.kind != 'cash' %}<form method="post" style="display:flex;gap:4px">{{ csrf() }}<input type="hidden" name="act" value="acc_c1"><input type="hidden" name="acc_id" value="{{ b.acc.id }}">
     <select name="c1_ext" onchange="this.form.submit()"><option value="">— йўқ —</option>{% for c in c1acc %}<option value="{{ c.ext }}"{{ ' selected' if b.acc.c1_ext==c.ext }}>{{ c.name }}</option>{% endfor %}</select></form>{% else %}<span class="small muted">кунлик кассадан</span>{% endif %}</td>
   <td>{% if b.acc.kind != 'cash' %}<form method="post" style="display:flex;gap:4px;align-items:center">{{ csrf() }}<input type="hidden" name="act" value="acc_open"><input type="hidden" name="acc_id" value="{{ b.acc.id }}">
     <input type="date" name="date" value="{{ today }}" style="width:140px"><input name="uzs" data-money="uzs" placeholder="сўм" style="width:110px" inputmode="decimal"><input name="usd" data-money="usd" placeholder="$" style="width:80px" inputmode="decimal"><button class="btn sm">OK</button></form>
-    {% if not b.opened %}<div class="small warn">бошланғич қолдиқ киритилмаган</div>{% endif %}{% endif %}</td></tr>{% endfor %}
+    {% if not b.opened %}<div class="small warn">бошланғич қолдиқ киритилмаган</div>{% endif %}{% endif %}</td>
+  <td>{% if b.acc.kind != 'cash' %}<form method="post">{{ csrf() }}<input type="hidden" name="act" value="acc_toggle"><input type="hidden" name="acc_id" value="{{ b.acc.id }}"><button class="btn sm">{{ 'Ўчириш' if b.acc.active else 'Ёқиш' }}</button></form>{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 <p class="muted small">Нақд касса — кунлик кассанинг охирги куни. Карта/банк/инвестиция — шу санадаги бошланғич қолдиқдан бошлаб: 1С'да шу «мижоз»га минус билан ёзилгани — ҳисобга тушган,
  плюс — ҳисобдан олинган; кассадаги «картадан/банкдан тўловлар» — чиқим; ўтказмалар. Бошланғич қолдиқни бир марта, ҳақиқий қолдиқ билан киритинг (банк иловасидан).</p></div>

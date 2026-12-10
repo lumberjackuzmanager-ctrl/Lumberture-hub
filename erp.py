@@ -3456,6 +3456,9 @@ def register(app_module):
                     con.execute("UPDATE erp_accounts SET c1_ext=? WHERE id=?", ((f.get("c1_ext") or "").strip(), int(f.get("acc_id"))))
                 elif act == "method_toggle":
                     con.execute("UPDATE erp_methods SET active=1-active WHERE id=?", (f.get("id"),))
+                elif act == "acc_toggle":                  # ҳисобни ўчириш/ёқиш (касса кунидан қолдиғи 0 бўлса йўқолади; тарих сақланади)
+                    con.execute("UPDATE erp_accounts SET active=1-active WHERE id=? AND kind<>'cash'", (f.get("acc_id"),))
+                    log(con, None, "acc_toggle", str(f.get("acc_id")))
                 con.commit(); flash("Сақланди", "ok")
             except (ValueError, TypeError) as e:
                 con.rollback(); flash(str(e) or "Хато", "error")
