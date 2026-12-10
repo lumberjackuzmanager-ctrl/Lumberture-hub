@@ -17,8 +17,8 @@
 {% if kclosed %}<div class="flash error">🔒 {{ kclosed_text }}</div><style>@media(max-width:900px){.kacc{grid-template-columns:1fr!important}}#kform input,#kform textarea{pointer-events:none;background:transparent}#kform .btnrow{display:none}</style>{% endif %}
 <form method="post" action="{{ url_for('kassa_day_save') }}" id="kform" autocomplete="off"{% if kclosed %} data-closed="1"{% endif %}>{{ csrf() }}<input type="hidden" name="ver" value="{{ kver }}">
 <input type="hidden" name="ym" value="{{ ym }}"><input type="hidden" name="d" value="{{ d }}">
-{% macro ncn(k, i) %}{% set x = ncm.get((k, i)) %}{% if x %}<div class="small kncn" data-u="{{ x[0] }}" data-d="{{ x[1] }}" title="{{ _txs('Картадан тўланган — пастдаги «Картадан / банкдан тўловлар»да ёзилган. Нақд катакка қайта ёзманг.') }}"><span class="tag">{{ _txs('Карта') }}</span> {% if x[0] %}{{ x[0]|som }} сум{% endif %}{% if x[0] and x[1] %} + {% endif %}{% if x[1] %}{{ x[1]|usd }}{% endif %}</div>{% endif %}{% endmacro %}
-<style>.kncn{color:var(--mut);margin-top:2px}.kncn .tag{background:var(--blue-bg);color:var(--blue-txt)}tr.ncdup input{outline:2px solid var(--warn)}</style>
+{% macro ncn(k, i, cur) %}{% set x = ncm.get((k, i)) %}{% if x and x[0 if cur == 'uzs' else 1] %}<div class="small kncn" data-u="{{ x[0] }}" data-d="{{ x[1] }}" title="{{ _txs('Картадан тўланган — пастдаги «Картадан / банкдан тўловлар»да ёзилган. Нақд катакка қайта ёзманг.') }}"><span class="tag">{{ _txs('Карта') }}</span> {{ x[0]|som if cur == 'uzs' else x[1]|usd }}</div>{% endif %}{% endmacro %}
+<style>.kncn{color:var(--mut);margin-top:3px;text-align:right;white-space:nowrap}.kncn .tag{background:var(--blue-bg);color:var(--blue-txt)}tr.ncdup input{outline:2px solid var(--warn)}</style>
 <div class="ktop card">
   <div><span class="muted small">Сана</span><b>{{ '%02d'|format(d) }}.{{ ym[5:] }}.{{ ym[:4] }}</b></div>
   <label class="krate">Курс, сум/$<input name="rate" data-money="" id="rate" value="{{ rate|kin if rate else '' }}" inputmode="decimal"></label>
@@ -32,9 +32,9 @@
   {% for kind, title, rows in groups if kind in ('sheet','edge') %}
   <section class="card kgrp" data-key="{{ kind }}"><h2 class="ktog">{{ title }} <span class="muted small" data-sum="{{ kind }}"></span></h2>
     <table class="ktab"><thead><tr><th>Жой номи</th><th class="r">сум</th><th class="r">$</th></tr></thead><tbody>
-    {% for it in rows %}{% set c = vals.get((kind, it.id)) %}<tr{{ ' class=hasnc' if ncm.get((kind, it.id)) }}><td title="{{ it.name }}">{{ it.name }}{{ ncn(kind, it.id) }}</td>
-      <td><input name="c_{{ kind }}_{{ it.id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ kind }}" data-cur="uzs" inputmode="decimal"></td>
-      <td><input name="c_{{ kind }}_{{ it.id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ kind }}" data-cur="usd" inputmode="decimal"></td></tr>{% endfor %}
+    {% for it in rows %}{% set c = vals.get((kind, it.id)) %}<tr{{ ' class=hasnc' if ncm.get((kind, it.id)) }}><td title="{{ it.name }}">{{ it.name }}</td>
+      <td><input name="c_{{ kind }}_{{ it.id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ kind }}" data-cur="uzs" inputmode="decimal">{{ ncn(kind, it.id, 'uzs') }}</td>
+      <td><input name="c_{{ kind }}_{{ it.id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ kind }}" data-cur="usd" inputmode="decimal">{{ ncn(kind, it.id, 'usd') }}</td></tr>{% endfor %}
     </tbody></table></section>
   {% endfor %}
 </div>
@@ -42,9 +42,9 @@
 {% for sk, stitle in [(False, "Ойлик ва аванс"), (True, "Ташқи хизматлар (бошқа цехлар)")] %}{% set rows = staff|selectattr("svc", "equalto", sk)|list %}{% if rows or not sk %}
   <section class="card kgrp" data-key="{{ 'svc' if sk else 'wage' }}"><h2 class="ktog">{{ stitle }} <span class="muted small" data-sum="{{ 'svc' if sk else 'wage' }}"></span></h2>
     <table class="ktab"><thead><tr><th>Ишчи</th><th class="r">сум</th><th class="r">$</th><th class="r muted small">қолди</th></tr></thead><tbody>
-    {% for s in rows %}{% set c = vals.get(('wage', s.worker_id)) %}<tr{{ ' class=hasnc' if ncm.get(('wage', s.worker_id)) }}><td>{{ s.name }}{% if s.cur=='USD' %} <span class="tag">$</span>{% endif %}{% if s.fired %} <span class="tag" title="Ишдан бўшаган">бўшади {{ s.fired[8:10] }}.{{ s.fired[5:7] }}</span>{% endif %}{{ ncn('wage', s.worker_id) }}</td>
-      <td><input name="c_wage_{{ s.worker_id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ 'svc' if sk else 'wage' }}" data-cur="uzs" inputmode="decimal"></td>
-      <td><input name="c_wage_{{ s.worker_id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ 'svc' if sk else 'wage' }}" data-cur="usd" inputmode="decimal"></td>
+    {% for s in rows %}{% set c = vals.get(('wage', s.worker_id)) %}<tr{{ ' class=hasnc' if ncm.get(('wage', s.worker_id)) }}><td>{{ s.name }}{% if s.cur=='USD' %} <span class="tag">$</span>{% endif %}{% if s.fired %} <span class="tag" title="Ишдан бўшаган">бўшади {{ s.fired[8:10] }}.{{ s.fired[5:7] }}</span>{% endif %}</td>
+      <td><input name="c_wage_{{ s.worker_id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ 'svc' if sk else 'wage' }}" data-cur="uzs" inputmode="decimal">{{ ncn('wage', s.worker_id, 'uzs') }}</td>
+      <td><input name="c_wage_{{ s.worker_id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ 'svc' if sk else 'wage' }}" data-cur="usd" inputmode="decimal">{{ ncn('wage', s.worker_id, 'usd') }}</td>
       <td class="r small nowrap muted" title="Ой охирига (ойлик + бошига − аванс)">{{ s.closing|usd if s.cur=='USD' else s.closing|som }}<br>{{ s.alt.closing|som ~ ' сум' if s.cur=='USD' else s.alt.closing|usd }}</td></tr>{% endfor %}
     </tbody></table></section>{% endif %}{% endfor %}
   {% for kind, title, rows in groups if kind in ('exp','owner') %}
@@ -53,9 +53,9 @@
     <table class="ktab"><thead><tr><th>Номи</th><th class="r">сум</th><th class="r">$</th></tr></thead><tbody>
     {% set ord = [] %}{% if kind == 'exp' %}{% for gk, gt in EXP_GROUPS %}{% for it in rows if (it.grp or 'other') == gk %}{% set _ = ord.append((gt if loop.first else '', it)) %}{% endfor %}{% endfor %}
     {% else %}{% for it in rows %}{% set _ = ord.append(('', it)) %}{% endfor %}{% endif %}
-    {% for gt, it in ord %}{% if gt %}<tr class="kgsub"><td colspan="3"><b>{{ gt }}</b></td></tr>{% endif %}{% set c = vals.get((kind, it.id)) %}<tr{{ ' class=hasnc' if ncm.get((kind, it.id)) }}><td title="{{ it.name }}">{{ it.name }}{{ ncn(kind, it.id) }}</td>
-      <td><input name="c_{{ kind }}_{{ it.id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ kind }}" data-cur="uzs" inputmode="decimal"></td>
-      <td><input name="c_{{ kind }}_{{ it.id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ kind }}" data-cur="usd" inputmode="decimal"></td></tr>{% endfor %}
+    {% for gt, it in ord %}{% if gt %}<tr class="kgsub"><td colspan="3"><b>{{ gt }}</b></td></tr>{% endif %}{% set c = vals.get((kind, it.id)) %}<tr{{ ' class=hasnc' if ncm.get((kind, it.id)) }}><td title="{{ it.name }}">{{ it.name }}</td>
+      <td><input name="c_{{ kind }}_{{ it.id }}_uzs" value="{{ v(c,'uzs') }}" data-note="{{ nt(c,'uzs') }}" data-g="{{ kind }}" data-cur="uzs" inputmode="decimal">{{ ncn(kind, it.id, 'uzs') }}</td>
+      <td><input name="c_{{ kind }}_{{ it.id }}_usd" value="{{ v(c,'usd') }}" data-note="{{ nt(c,'usd') }}" data-g="{{ kind }}" data-cur="usd" inputmode="decimal">{{ ncn(kind, it.id, 'usd') }}</td></tr>{% endfor %}
     </tbody></table></section>
   {% endfor %}
 </div>
