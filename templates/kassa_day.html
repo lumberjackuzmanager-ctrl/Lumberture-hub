@@ -194,12 +194,12 @@
       i.addEventListener('contextmenu',function(e){e.preventDefault();open(i)});
       i.addEventListener('keydown',function(e){if(e.key==='F2'&&e.shiftKey){e.preventDefault();open(i)}});
       i.addEventListener('mouseenter',function(){var t=hid(i).value.trim();if(!t||pop)return;tip=document.createElement('div');tip.id='kntip';tip.textContent=t;
-        document.body.appendChild(tip);var r=i.getBoundingClientRect(),z=lbZoom();tip.style.left=(r.right+window.scrollX+4)/z+'px';tip.style.top=(r.top+window.scrollY)/z+'px'});
+        document.body.appendChild(tip);var r=i.getBoundingClientRect();lbPlace(tip,r.right+4,r.top)});
       i.addEventListener('mouseleave',function(){if(tip){tip.remove();tip=null}})});
     function close(){if(pop){pop.remove();pop=null}}
     function open(i){close();if(tip){tip.remove();tip=null}var h=hid(i);pop=document.createElement('div');pop.id='knpop';
       pop.innerHTML='<div class="small muted">Изоҳ (примечание)</div><textarea></textarea><div class="r"><button type="button" class="btn sm" data-a="del">Ўчириш</button><button type="button" class="btn sm primary" data-a="ok">OK</button></div>';
-      document.body.appendChild(pop);var r=i.getBoundingClientRect(),z=lbZoom();pop.style.left=Math.min(r.left+window.scrollX,window.scrollX+document.documentElement.clientWidth-275*z)/z+'px';pop.style.top=(r.bottom+window.scrollY+4)/z+'px';
+      document.body.appendChild(pop);var r=i.getBoundingClientRect();lbPlace(pop,r.left,r.bottom+4);
       var ta=pop.querySelector('textarea');ta.value=h.value;ta.focus();
       function done(v){h.value=v;mark(i);close();i.focus();form.dispatchEvent(new Event('input',{bubbles:true}))}
       pop.querySelector('[data-a=ok]').onclick=function(){done(ta.value.trim())};

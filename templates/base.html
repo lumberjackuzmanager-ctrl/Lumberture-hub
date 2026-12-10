@@ -2,7 +2,12 @@
 <html lang="{{ ui_lang() }}" data-theme="{{ UI.theme if UI else 'light' }}" data-font="{{ UI.font if UI else 'normal' }}" data-density="{{ UI.density if UI else 'normal' }}" data-radius="{{ UI.radius if UI else 'normal' }}" data-header="{{ UI.header if UI else 'light' }}" data-ff="{{ UI.ff if UI else 'inter' }}" data-zebra="{{ UI.zebra if UI else '0' }}" data-skin="{{ UI.skin if UI and UI.skin else 'classic' }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {% if user %}<script>/* «Катта шрифт» (body zoom) бўлса, getBoundingClientRect катталаштирилган — абсолют ойналар учун шунга бўлинади */
-function lbZoom(){try{return parseFloat(getComputedStyle(document.body).zoom)||1}catch(e){return 1}}</script>
+function lbZoom(){try{return parseFloat(getComputedStyle(document.body).zoom)||1}catch(e){return 1}}
+/* абсолют ойнани (body ичида) экрандаги нуқтага қўйиш: zoom/шрифт катталиги ва скроллдан қатъи назар —
+   ойнани 0,0 га қўйиб, ўзининг экрандаги жойи ва ўлчамидан масштабни ўлчайди (10.12) */
+function lbPlace(el,x,y){el.style.left='0px';el.style.top='0px';var p=el.getBoundingClientRect(),k=el.offsetWidth/(p.width||1)||1;
+  var vw=document.documentElement.clientWidth;if(x+p.width>vw-6)x=Math.max(6,vw-6-p.width);
+  el.style.left=((x-p.left)*k)+'px';el.style.top=((y-p.top)*k)+'px'}</script>
 <script>/* ойна ёпилса — қайта кирганда логин/пароль сўралсин (sessionStorage ойна ёпилганда ўчади) */
 try{if(!sessionStorage.getItem('lb_alive')){var h=+localStorage.getItem('lb_handoff')||0;
   if(Date.now()-h<15000){sessionStorage.setItem('lb_alive','1')}else{location.replace({{ url_for('logout')|tojson }})}}}catch(e){}
