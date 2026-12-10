@@ -6,9 +6,8 @@
 <form method="post" class="card" style="max-width:760px" autocomplete="off">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
   <div class="row2"><label>Имя (коротко, как в табеле)<input name="name" value="{{ w.name or '' }}" required maxlength="40" autofocus></label>
     <label>Ф.И.О. (фамилия, имя, отчество)<input name="fio" value="{{ w.fio or '' }}" maxlength="120"></label></div>
-  <div class="row2"><label>Должность<input name="position" value="{{ w.position or '' }}" list="poslist" maxlength="60" placeholder="Например: Кромка"></label>
+  <div class="row2"><label>Должность<span class="pcombo"><input name="position" id="pos_in" value="{{ w.position or '' }}" maxlength="60" placeholder="Например: Кромка" autocomplete="off"><button type="button" class="pcombo-b" id="pos_btn" tabindex="-1" aria-label="▾">▾</button><span class="pcombo-l" id="pos_list" hidden>{% for p in POSITIONS %}<span class="pcombo-o" data-v="{{ p }}">{{ p }}</span>{% endfor %}</span></span></label>
     <label>Телефон<input name="phone" value="{{ w.phone or '' }}" inputmode="tel" maxlength="40" placeholder="+998 90 123 45 67"></label></div>
-  <datalist id="poslist">{% for p in POSITIONS %}<option value="{{ p }}">{% endfor %}</datalist>
   <div class="row2"><label>Дата приёма<input type="date" name="hired" value="{{ w.hired or '' }}"></label>
     <div class="row2" style="margin:0"><label>Ставка в месяц<input name="salary" data-money="uzs" value="{{ w.salary|kin if w.salary else '' }}" inputmode="decimal" placeholder="0"></label>
       <label>Валюта<select name="cur"><option value="UZS">сум</option><option value="USD" {{ 'selected' if w.cur=='USD' }}>$</option></select></label></div></div>
@@ -17,4 +16,35 @@
   <div class="btnrow"><button class="btn primary">{{ 'Принять на работу' if new else 'Сохранить' }}</button><a class="btn" href="{{ back }}">Отмена</a></div>
   {% if new %}<p class="muted small">Сотрудник сразу попадёт в табель текущего месяца. Номер для бота, доступ к станкам и вход в платформу — в карточке после сохранения.</p>{% endif %}
 </form>
+<style>
+.pcombo{position:relative;display:block}.pcombo input{padding-right:34px;width:100%;box-sizing:border-box}
+.pcombo-b{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);font-size:14px;padding:6px 10px;cursor:pointer}
+.pcombo-l{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:var(--card);border:1px solid var(--bd2);border-radius:8px;box-shadow:0 6px 18px var(--shadow);max-height:300px;overflow:auto;padding:4px 0}
+.pcombo-l[hidden]{display:none}.pcombo-o{display:block;padding:7px 12px;cursor:pointer;font-weight:400;color:var(--txt);font-size:15px}.pcombo-o:hover,.pcombo-o.on{background:var(--hover)}
+</style>
+<script>
+(function(){                       /* лавозим: ▾ ёки майдонни босганда тўлиқ рўйхат, ёзганда — мос келганлари (10.12) */
+  var inp=document.getElementById('pos_in'),btn=document.getElementById('pos_btn'),box=document.getElementById('pos_list');
+  if(!inp||!box)return;
+  var opts=[].slice.call(box.querySelectorAll('.pcombo-o')),cur=-1;
+  function vis(){return opts.filter(function(o){return o.style.display!=='none'})}
+  function show(all){var q=all?'':inp.value.trim().toLowerCase(),n=0;
+    opts.forEach(function(o){var ok=!q||o.dataset.v.toLowerCase().indexOf(q)>=0;o.style.display=ok?'':'none';o.classList.remove('on');if(ok)n++});
+    cur=-1;box.hidden=!n}
+  function hide(){box.hidden=true;cur=-1}
+  function pick(o){inp.value=o.dataset.v;hide();inp.focus()}
+  btn.addEventListener('mousedown',function(e){e.preventDefault()});
+  btn.addEventListener('click',function(){if(box.hidden||vis().length<opts.length){show(true);inp.focus()}else hide()});
+  inp.addEventListener('click',function(){if(box.hidden)show(true)});
+  inp.addEventListener('input',function(){show(false)});
+  inp.addEventListener('blur',function(){setTimeout(hide,150)});
+  box.addEventListener('mousedown',function(e){var o=e.target.closest('.pcombo-o');if(o){e.preventDefault();pick(o)}});
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(box.hidden)show(true);var v=vis();if(!v.length)return;e.preventDefault();
+      cur=(cur+(e.key==='ArrowDown'?1:-1)+v.length)%v.length;v.forEach(function(o,i){o.classList.toggle('on',i===cur)});v[cur].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'&&!box.hidden&&cur>=0){e.preventDefault();pick(vis()[cur])}
+    else if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopPropagation();hide()}
+  });
+})();
+</script>
 {% endblock %}
