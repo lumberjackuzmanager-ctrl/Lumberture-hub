@@ -2324,11 +2324,12 @@ def dashboard():
         c = by_cat.setdefault(t["category"] or "Без категории", [0, 0.0])
         c[0] += 1; c[1] += max(bal.get(t["id"], 0), 0)
     cbal = client_balances()
-    client_debt = sum(v for v in cbal.values() if v > 0)
-    client_debtors = sum(1 for v in cbal.values() if v > 0.5)
+    inner = internal_clients()                     # ишхона ҳисоблари (шерик, карта, Райгаз…) — жамга кирмайди
+    client_debt = sum(v for k, v in cbal.items() if v > 0 and k not in inner)
+    client_debtors = sum(1 for k, v in cbal.items() if v > 0.5 and k not in inner)
     pays = q("SELECT p.*, t.name, t.unit FROM payments p JOIN tenants t ON t.id=p.tenant_id ORDER BY p.pay_date DESC, p.id DESC LIMIT 6")
-    # клиенты 1С: крупные должники (без собственных счетов — у них уведомления выключены)
-    own = {r["id"] for r in q("SELECT id FROM clients WHERE sms_enabled=0")}
+    # клиенты 1С: крупные должники (без ишхона ҳисоблари; хабарномаси ўчирилган ҳақиқий мижоз ҳам кўринади — 10.12, эгаси)
+    own = inner
     cnames = {r["id"]: r for r in q("SELECT id, name, active FROM clients")}
     top_c = []
     for cid_, b in sorted(cbal.items(), key=lambda x: -x[1]):
@@ -3611,6 +3612,17 @@ def all_client_pockets():
         x[0] -= r["u"] or 0; x[1] -= r["z"] or 0
     return {k: (round(v[0], 4), round(v[1], 2)) for k, v in res.items()}
 
+def internal_clients():
+    """Ишхона ҳисоблари: 1С тури «client» эмас (шерик, карта/ҳисоб, етказиб берувчи). Мижоз қарзи жами ва қарздорлар сонига
+    кирмайди (10.12, эгаси: «Инвестиция, Поступление в счёт, шериклар, карталар, Райгаз — ишхона ҳисоблари»). -> {client id}"""
+    try:
+        import erp as _e
+        km = _e.ckind_map()
+    except Exception:
+        return set()
+    return {r["id"] for r in q("SELECT id, onec_code FROM clients WHERE onec_code LIKE '1c77:%'")
+            if (km.get(r["onec_code"][5:]) or "client") != "client"}
+
 def client_balances():
     rate = fx_rate()
     return {k: to_uzs(u, z, rate) for k, (u, z) in all_client_pockets().items()}
@@ -3940,11 +3952,12 @@ def _client_rows(show="debtors"):
 def clients():
     show = request.args.get("show", "debtors")
     rows, bal = _client_rows(show)
-    total = sum(max(v, 0) for v in bal.values())
+    inner = internal_clients()
+    total = sum(max(v, 0) for k, v in bal.items() if k not in inner)
     kinds = {}
     for r in q("SELECT kind, currency, SUM(amount) s FROM client_debts GROUP BY kind, currency"):
         kinds[r["kind"]] = kinds.get(r["kind"], 0) + (to_uzs(r["s"], 0) if r["currency"] == "USD" else r["s"])
-    return render_template("clients.html", channels=client_channels(), rows=rows, show=show, total=total, n_debtors=sum(1 for v in bal.values() if v > 0.5),
+    return render_template("clients.html", channels=client_channels(), rows=rows, show=show, total=total, n_debtors=sum(1 for k, v in bal.items() if v > 0.5 and k not in inner),
                            over30=sum(1 for r in rows if r["days"] > 30 and r["b"] > 0.5), kinds=kinds, nxt=next_sms_run())
 
 @app.route("/clients/new", methods=["GET", "POST"])
