@@ -209,7 +209,7 @@ var rt=document.getElementById('rate');if(rt)rt.addEventListener('input',calc);
 var pop=null,tip=null;function closePop(){if(pop){pop.remove();pop=null}}
 function openPop(i){closePop();if(tip){tip.remove();tip=null}pop=document.createElement('div');pop.id='knpop';
   pop.innerHTML='<div class="small muted">Изоҳ (примечание)</div><textarea></textarea><div class="r"><button type="button" class="btn sm" data-a="del">Ўчириш</button><button type="button" class="btn sm primary" data-a="ok">OK</button></div>';
-  document.body.appendChild(pop);var r=i.getBoundingClientRect();pop.style.left=Math.min(r.left+scrollX,scrollX+document.documentElement.clientWidth-275)+'px';pop.style.top=(r.bottom+scrollY+4)+'px';
+  document.body.appendChild(pop);var r=i.getBoundingClientRect(),z=lbZoom();pop.style.left=Math.min(r.left+scrollX,scrollX+document.documentElement.clientWidth-275*z)/z+'px';pop.style.top=(r.bottom+scrollY+4)/z+'px';
   var ta=pop.querySelector('textarea');ta.value=i.dataset.cn||'';ta.focus();
   function done(v){cnInput(i,v);DIRTY=true;closePop();i.focus()}
   pop.querySelector('[data-a=ok]').onclick=function(){done(ta.value.trim())};pop.querySelector('[data-a=del]').onclick=function(){done('')};
@@ -217,7 +217,7 @@ function openPop(i){closePop();if(tip){tip.remove();tip=null}pop=document.create
 tb.addEventListener('contextmenu',function(e){var i=e.target.closest('input[data-k]');if(!i)return;e.preventDefault();openPop(i)});
 tb.addEventListener('keydown',function(e){var i=e.target.closest('input[data-k]');if(i&&e.key==='F2'&&e.shiftKey){e.preventDefault();openPop(i)}});
 tb.addEventListener('mouseover',function(e){var i=e.target.closest('input[data-k]');if(!i||pop||!(i.dataset.cn||'').trim()||tip)return;tip=document.createElement('div');tip.id='kntip';tip.textContent=i.dataset.cn;
-  document.body.appendChild(tip);var r=i.getBoundingClientRect();tip.style.left=(r.right+scrollX+4)+'px';tip.style.top=(r.top+scrollY)+'px';
+  document.body.appendChild(tip);var r=i.getBoundingClientRect(),z=lbZoom();tip.style.left=(r.right+scrollX+4)/z+'px';tip.style.top=(r.top+scrollY)/z+'px';
   i.addEventListener('mouseleave',function h(){if(tip){tip.remove();tip=null}i.removeEventListener('mouseleave',h)})});
 document.addEventListener('mousedown',function(e){if(pop&&!pop.contains(e.target))closePop()});
 // юбориш
