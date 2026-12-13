@@ -316,3 +316,20 @@ assert all(isinstance(v, str) for v in A.MSG_KINDS.values()) and all(isinstance(
 assert "(&#39;" not in c.get("/messages").get_data(as_text=True)
 k.close()
 print("SECURITY TESTS PASSED")
+# ---- бир вақтда Google Диск ва OneDrive: копия иккаласига (fix616)
+gd, od = os.path.join(tmp, "gdrive", "Мой диск"), os.path.join(tmp, "OneDriveX")
+os.makedirs(gd); os.makedirs(od)
+_cands_home = os.environ.get("USERPROFILE"), os.environ.get("HOME")
+os.environ["HOME"] = os.path.join(tmp, "gdrive"); os.environ["OneDrive"] = od
+B._signed_in_onedrive = lambda p: True
+assert [h for _, h in B.find_offsite_all()] == ["Google Диск", "OneDrive"]
+B.main()
+assert len(glob.glob(os.path.join(gd, "LumbertureHub-backups", "rent_*.db"))) == 1
+assert len(glob.glob(os.path.join(od, "LumbertureHub-backups", "rent_*.db"))) == 1
+st = _j.load(open(os.path.join(tmp, "backup_status.json"), encoding="utf-8"))
+assert len(st["offsite"]) == 2 and all(r.startswith("OK") for _, r in st["offsite"]), st
+h = c.get("/admin/security").get_data(as_text=True)
+assert gd in h and od in h and "OK (Google Диск)" in h and "OK (OneDrive)" in h
+if _cands_home[1] is not None: os.environ["HOME"] = _cands_home[1]
+del os.environ["OneDrive"]
+print("fix616 offsite ok")

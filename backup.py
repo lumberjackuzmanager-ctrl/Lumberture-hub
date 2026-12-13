@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Резервная копия базы: python backup.py  -> data/backups/rent_ГГГГ-ММ-ДД_ЧЧММ.db (последние 30 копий).
    Безопасно при работающей программе (SQLite backup API).
-   Копия вне ПК: если есть синхронизируемая папка Google Диска (Google Drive для компьютера) или OneDrive,
+   Копия вне ПК: в каждую найденную синхронизируемую папку — Google Диск (Google Drive для компьютера) И OneDrive —
    копия дополнительно кладётся в <папка>/LumbertureHub-backups (там тоже последние 30).
    Папку можно указать явно: переменная RENT_OFFSITE_DIR или первая строка файла data/offsite_dir.txt.
    В облако копируется только база — без сессии Telegram и секретного ключа."""
@@ -42,17 +42,18 @@ def _signed_in_onedrive(path):
         return False
 
 
-def find_offsite():
-    """-> (папка или '', откуда взята / почему нет)."""
+def find_offsite_all():
+    """-> [(папка, откуда)] — ҳамма булутлар: Google Диск ва OneDrive (иккаласи бўлса — иккаласига)."""
     env = os.environ.get("RENT_OFFSITE_DIR", "").strip()
     if env:
-        return env, "RENT_OFFSITE_DIR"
+        return [(env, "RENT_OFFSITE_DIR")]
     cfg = os.path.join(DATA, "offsite_dir.txt")
     if os.path.exists(cfg):
         with open(cfg, encoding="utf-8-sig") as fh:
             p = (fh.readline() or "").strip()
         if p:
-            return p, "data/offsite_dir.txt"
+            return [(p, "data/offsite_dir.txt")]
+    out = []
     home = os.path.expanduser("~")
     # Google Drive для компьютера: диск G: (или другой) с папкой «My Drive» / «Мой диск»; старый «Автозагрузка и синхронизация» — ~/Google Drive
     cands = []
@@ -61,12 +62,22 @@ def find_offsite():
     cands += [os.path.join(home, n) for n in ("My Drive", "Мой диск", "Google Drive", "Google Диск")]
     for p in cands:
         if os.path.isdir(p):
-            return p, "Google Диск"
+            out.append((p, "Google Диск"))
+            break
+    seen = set()
     for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
         p = os.environ.get(var, "")
-        if p and os.path.isdir(p) and _signed_in_onedrive(p):
-            return p, "OneDrive"
-    return "", "не найден Google Диск / OneDrive с выполненным входом"
+        key = os.path.normcase(os.path.abspath(p)) if p else ""
+        if p and key not in seen and os.path.isdir(p) and _signed_in_onedrive(p):
+            seen.add(key)
+            out.append((p, "OneDrive"))
+    return out
+
+
+def find_offsite():
+    """-> (биринчи папка или '', откуда взята / почему нет)."""
+    allf = find_offsite_all()
+    return allf[0] if allf else ("", "не найден Google Диск / OneDrive с выполненным входом")
 
 
 def prune(folder, keep=KEEP):
@@ -127,21 +138,24 @@ def main():
     prune(OUT)
     print("Backup OK:", dst_path, "| integrity:", ok)
     status = {"at": datetime.now().strftime("%Y-%m-%d %H:%M"), "local": dst_path, "integrity": ok, "offsite_dir": "", "offsite_result": ""}
-    root, how = find_offsite()
-    if root:
+    dirs, res = [], []
+    for root, how in find_offsite_all():
         target = os.path.join(root, SUB)
+        dirs.append(target)
         try:
             os.makedirs(target, exist_ok=True)
             shutil.copy2(dst_path, os.path.join(target, os.path.basename(dst_path)))
             prune(target)
-            status.update(offsite_dir=target, offsite_result=f"OK ({how}), копий: {len(glob.glob(os.path.join(target, 'rent_*.db')))}")
+            res.append(f"OK ({how}), копий: {len(glob.glob(os.path.join(target, 'rent_*.db')))}")
             print("Off-site copy OK:", target)
         except OSError as e:
-            status.update(offsite_dir=target, offsite_result=f"ошибка копирования: {e}")
-            print("Off-site copy FAILED:", e)
+            res.append(f"{how}: ошибка копирования: {e}")
+            print("Off-site copy FAILED:", target, e)
+    if dirs:
+        status.update(offsite_dir=" · ".join(dirs), offsite_result=" · ".join(res), offsite=[[d, r] for d, r in zip(dirs, res)])
     else:
-        status["offsite_result"] = how
-        print("Off-site: skipped —", how)
+        status["offsite_result"] = "не найден Google Диск / OneDrive с выполненным входом"
+        print("Off-site: skipped —", status["offsite_result"])
     dd = disk_dir()                                       # платформа турган дискка (папкадан ташқари) — база ва код
     try:
         os.makedirs(dd, exist_ok=True)

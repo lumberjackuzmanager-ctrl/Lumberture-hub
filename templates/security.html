@@ -50,7 +50,7 @@
     Копия создаётся каждый день после 20:00 (и при необходимости — ночью).</p>
   <p class="small">На диске платформы (вне папки программы): {% if bk.disk_dir %}<b>{{ bk.disk_dir }}</b> — {{ bk.disk_result or '' }}{% else %}<span class="muted">появится после следующей копии</span>{% endif %}.
     Там же — копия программы (code_ГГГГ-ММ-ДД.zip, последние 14).</p>
-  <p class="small">Вне ПК (облако): {% if bk.offsite_dir %}<b>{{ bk.offsite_dir }}</b> — {{ bk.offsite_result or '' }}{% else %}<span class="neg">не настроено</span> —
+  <p class="small">Вне ПК (облако): {% if bk.offsite %}{% for d, r in bk.offsite %}<br><b>{{ d }}</b> — {{ r }}{% endfor %}{% elif bk.offsite_dir %}<b>{{ bk.offsite_dir }}</b> — {{ bk.offsite_result or '' }}{% else %}<span class="neg">не настроено</span> —
     не найдены синхронизируемые папки Google Диска или OneDrive (войдите в Google Drive для компьютера или OneDrive — следующая копия попадёт туда сама;
     или укажите папку в файле <code>data\offsite_dir.txt</code>).{% endif %}
     {% if bk.at %}<br>Последний запуск: {{ bk.at }}{% endif %}</p>
