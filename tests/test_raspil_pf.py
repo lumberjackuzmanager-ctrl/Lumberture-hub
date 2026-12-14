@@ -156,6 +156,10 @@ with A.app.app_context():
     P.auto_link_waits()
     w = A.q("SELECT status, iddoc, info FROM raspil_job WHERE id=?", (wj,), one=True)
     assert w["status"] == "linked" and w["iddoc"] == iddoc and f"Ц{code}" in w["info"], dict(w)
+    # 14.12 (эгаси): олдинги ойдаги иш — шу ойга (бугунга) ёзилади
+    nd = A.q("SELECT day FROM raspil_job WHERE info LIKE ? AND status='ok'", (f"накладнойсиз иш №{wj} уланди%",), one=True)
+    assert nd and nd["day"] == datetime.date.today().isoformat(), dict(nd or {})
+    assert P.pay_day(datetime.date.today().isoformat()[:8] + "01") == datetime.date.today().isoformat()[:8] + "01"
     # 14.12 (эгаси): присадкада сўмда ёзилган фрезеровка (Ц384, Ц395) — аввал присадка иши сифатида, ровер эмас
     wj = P.add_wait(rw, "job", 0, machine="pris", code=P.new_code("Азиз"))
     A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [

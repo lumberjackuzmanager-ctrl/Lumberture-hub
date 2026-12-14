@@ -1419,6 +1419,23 @@ def link_wait(jid, iddoc, doc_no, client, by=""):
     return r
 
 
+def pay_day(day, kw=None):
+    """14.12 (эгаси): олдинги ойларда ҳисобланмай қолган иш — шу ойга (бугунги кунга) қўшилади; шу ойники — ўз кунида.
+    Ишчи бугун «Ишга келдим» қилмаган бўлса — шу ойда ишга келган охирги кунига (акс ҳолда KPI ёзилмай қолади)."""
+    t = date.today()
+    if (day or "")[:7] >= t.isoformat()[:7]:
+        return day
+    if kw:
+        d = t
+        while d.day >= 1 and d.month == t.month:
+            if att_ok(kw, d.isoformat()):
+                return d.isoformat()
+            if d.day == 1:
+                break
+            d -= timedelta(days=1)
+    return t.isoformat()
+
+
 def _link_wait(jid, iddoc, doc_no, client, by=""):
     """Накладнойсиз ишни накладнойга улаш: шу турдаги листларга чегара билан тақсимланади. -> (ok, матн)"""
     j = A.q("SELECT * FROM raspil_job WHERE id=? AND status='wait'", (jid,), one=True)
@@ -1427,7 +1444,7 @@ def _link_wait(jid, iddoc, doc_no, client, by=""):
     w = json.loads(j["items"] or "{}").get("wait") or {}
     kind, need = w.get("kind", "main"), float(w.get("n") or 0)
     rw = dict(A.q("SELECT * FROM ready_workers WHERE id=?", (j["rw_id"],), one=True) or {"id": j["rw_id"], "kw_id": j["op_id"]})
-    who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=j["day"], machine=j["machine"], crew_id=j["crew_id"])
+    who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=pay_day(j["day"], j["op_id"]), machine=j["machine"], crew_id=j["crew_id"])
     if kind == "sale":                                    # кусок сотилди — ойликка кирмайди, фақат «тўланди»
         A.db().execute("UPDATE raspil_job SET status='linked', iddoc=?, doc_no=?, info=? WHERE id=?",
                        (iddoc, doc_no, f"→ №{doc_no}" + (f" ({by})" if by else ""), jid))
@@ -1497,7 +1514,7 @@ def _approve_job(j, w, by=""):
         else:
             lines.append(dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=m, unit="пог.м" if p.get("unit") == "м" else (p.get("unit") or ""), uzs=0, price_uzs=0))
     rw = dict(A.q("SELECT * FROM ready_workers WHERE id=?", (j["rw_id"],), one=True) or {"id": j["rw_id"], "kw_id": j["op_id"]})
-    who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=j["day"], machine=j["machine"], crew_id=j["crew_id"])
+    who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=pay_day(j["day"], j["op_id"]), machine=j["machine"], crew_id=j["crew_id"])
     fake, tag = f"wait:{j['id']}", f"накладнойсиз тасдиқланди №{j['id']}" + (f" ({by})" if by else "")
     m = j["machine"]
     if m not in WORK and m not in ("pris", "utol"):
@@ -1530,11 +1547,13 @@ def approve_wait(jid, by=""):
     if kind in ("job", "sale"):
         return False, "Бу иш ҳажми накладнойдан олинади — накладной рақамини киритиб уланг"
     sheets = round(n * item_factor(kind, False), 3)
-    A.db().execute("UPDATE raspil_job SET status='ok', sheets=?, sh_main=?, sh_hdf=?, info=?, items=? WHERE id=?",
-                   (sheets, sheets if kind != "hdf" else 0, sheets if kind == "hdf" else 0, f"накладнойсиз тасдиқланди ({by})",
-                    json.dumps({}), jid))
+    day = pay_day(j["day"], j["op_id"])
+    A.db().execute("UPDATE raspil_job SET status='ok', sheets=?, sh_main=?, sh_hdf=?, info=?, items=?, day=? WHERE id=?",
+                   (sheets, sheets if kind != "hdf" else 0, sheets if kind == "hdf" else 0,
+                    f"накладнойсиз тасдиқланди ({by})" + (f" · {j['day'][8:10]}.{j['day'][5:7]} иши" if day != j["day"] else ""),
+                    json.dumps({}), day, jid))
     A.db().commit()
-    sync_kpi(j["day"])
+    sync_kpi(day)
     return True, f"Тасдиқланди: {_n(sheets)} лист"
 
 
@@ -3008,6 +3027,11 @@ def _basis_loop():
                     kroy_sync(today.isoformat()[:7])
                     if auto_on(today.isoformat()):
                         resync_month(today.isoformat()[:7])   # KPI ва табел ботдан ўзи тўлади (қўлдагига тегмайди)
+                    rs = A.get_setting("kpi_resync_days", "") or ""
+                    if rs.strip():                        # patch_once орқали: «2026-11-25,2026-11-27» — шу кунлар KPI'си бир марта қайта ёзилади
+                        A.set_settings(kpi_resync_days="")
+                        for d in re.findall(r"\d{4}-\d{2}-\d{2}", rs):
+                            sync_kpi(d)
                     if today.day <= 5:
                         basis_sync((today.replace(day=1) - timedelta(days=1)).isoformat()[:7])
                         kroy_sync((today.replace(day=1) - timedelta(days=1)).isoformat()[:7])
