@@ -478,6 +478,17 @@ with A.app.app_context():
     assert P.parse_area("200x500\n300 400") [0] == 0.22 and P.parse_area("2,8х0,4")[0] == 1.12 and P.parse_area("1.5") == (1.5, "")
     B.handle_update({"message": msg(mid=981, text="3,5")})
     m5 = last(); assert "Распил под 45* — 3.5 м" in m5["text"], m5["text"]
+    # 50 дан катта метр — бот ўзи мм деб бўлмайди, сўрайди (14.12: 416 м → 0.42 м бўлиб кетганди)
+    B.handle_update({"callback_query": cb([x for x in kb_data(m5) if x.startswith("rm:")][0], mid=9811)})
+    B.handle_update({"callback_query": cb([x for x in kb_data(last("editMessageText")) if x.endswith(":R45")][0], mid=9811)})
+    B.handle_update({"message": msg(mid=9812, text="416")})
+    mq = last(); assert "метрми ёки миллиметрми" in mq["text"], mq["text"]
+    dq = kb_data(mq); assert any(x.endswith(":m:416") for x in dq) and any(x.endswith(":mm:416") for x in dq), dq
+    assert "416" not in A.q("SELECT text FROM raspil_job WHERE machine='dp' AND status='wait' ORDER BY id DESC LIMIT 1", one=True)["text"]
+    B.handle_update({"callback_query": cb([x for x in dq if x.endswith(":m:416")][0], mid=9813)})
+    m5 = last(); assert "Распил под 45* — 416 м" in m5["text"] and "3.5 м" in m5["text"], m5["text"]
+    B.handle_update({"callback_query": cb([x for x in dq if x.endswith(":m:416")][0], mid=9813)})    # иккинчи босиш — қайта қўшилмайди
+    assert A.q("SELECT text FROM raspil_job WHERE machine='dp' AND status='wait' ORDER BY id DESC LIMIT 1", one=True)["text"].count("416") == 1
     B.handle_update({"callback_query": cb([x for x in kb_data(m5) if x.startswith("rm:")][0], mid=982)})
     B.handle_update({"callback_query": cb([x for x in kb_data(last("editMessageText")) if x.endswith(":RL")][0], mid=982)})
     assert "Неча та" in last("editMessageText")["text"]
@@ -489,7 +500,7 @@ with A.app.app_context():
     B.handle_update({"message": msg(mid=985, text="200-500")})
     assert "Распил Кусок 200×500 — 0.1 м²" in last()["text"], last()["text"]
     jdp = A.q("SELECT * FROM raspil_job WHERE machine='dp' AND status='wait' ORDER BY id DESC LIMIT 1", one=True)
-    assert "под 45* — 3.5 м" in jdp["text"], jdp["text"]
+    assert "под 45* — 3.5 м" in jdp["text"] and "под 45* — 416 м" in jdp["text"], jdp["text"]
     P.raspil_services = _rs
     # менежер: рақами бор (роли 'ready'), mgr=1 → ботга уланади, Ц-код карточкаси келади ва янгиланади
     A.db().execute("INSERT INTO ready_workers(name, phone, created_at, role, mgr) VALUES('Жасур Бошкарувчи','998990778228',?, 'ready', 1)", (A.now(),)); A.db().commit()

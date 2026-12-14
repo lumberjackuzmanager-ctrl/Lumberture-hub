@@ -64,5 +64,6 @@ with A.app.app_context():
     assert len(out()) == 3
     assert json.loads(A.get_setting("camp_done")) == {"debt2026": ["2026-12-03"], "rest2026": ["2026-12-10"]}
     # кампаниядан кейин оддий эслатма қайтади
+    A.db().execute("UPDATE tg_out SET created_at='2026-12-10 10:00:00'"); A.db().commit()   # тест 14.12 да юрса — юқоридаги хабарлар «бугун кетган» бўлиб қолмасин
     assert A.camp_debt_until() == "2026-12-13" and A.run_client_reminders(date(2026, 12, 14)) == 1
 print("OK campaign")

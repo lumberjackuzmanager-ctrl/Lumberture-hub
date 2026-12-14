@@ -1452,15 +1452,15 @@ def on_message(msg):
         else:
             nums = re.findall(r"\d+(?:[.,]\d+)?", text)
             q = float(nums[0].replace(",", ".")) if len(nums) == 1 else 0
-            if rq["client"] == "м" and q > 50:    # 2800 (мм) → 2.8 м
-                q = q / 1000
             if q <= 0:
                 send(chat, "🔢 Битта рақам ёзинг, масалан 3")
                 return
-        picks = P.wait_add_item(rq["job_id"], rq["iddoc"], nm_, q, rq["client"] or "та")
-        A.db().execute("UPDATE raspil_pending SET state='rpick' WHERE id=?", (rq["id"],)); A.db().commit()
-        send(chat, f"🔖 {P.clabel(P.wait_code(rq['job_id']))} · {P.mlabel(_jmach(rq['id']))}\n" + "\n".join(f"✅ {x['name']} — {P._n(x['m'])} {x.get('unit', '')}" for x in picks),
-             ikb([[("➕ Яна", f"rm:{rq['id']}")], [("✅ Тамом", f"kd:{rq['id']}")]]))
+            if rq["client"] == "м" and q > 50:    # 416 — метрми ёки миллиметрми? Ўзи тахмин қилмайди, сўрайди (14.12: 416 м → 0.42 м бўлиб кетган)
+                qs = P._n(q)
+                send(chat, f"📏 {qs} — бу метрми ёки миллиметрми?",
+                     ikb([[(f"✅ {qs} м", f"rq:{rq['id']}:m:{qs}")], [(f"{P._n(q / 1000)} м ({qs} мм эди)", f"rq:{rq['id']}:mm:{qs}")]]))
+                return
+        rq_save(rq, q, nm_, chat)
         return
     ks = A.q("SELECT * FROM raspil_pending WHERE rw_id=? AND state IN ('ksize','kcolor','kowner') AND at>=? ORDER BY id DESC LIMIT 1",
              (rw["id"], (datetime.now() - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S")), one=True)
@@ -1809,6 +1809,30 @@ def rsv_flow(rw, chat, mid, parts):
     edit(chat, mid, f"{ {'pris': '🔩', 'utol': '📏'}.get(_jmach(pid), '🪚') } {nm}\n\n" + ("📏 Деталь ўлчами? Ёзинг:\n2800 400\n(2 та бўлса: 2800 400 2)" if u == "м²" else
                                         "💰 Суммаси қанча? (масалан 150000)" if u == "сўм" else
                                         "📏 Неча метр? (масалан 2.8)" if u == "м" else "🔢 Неча та? Рақам ёзинг:"))
+    return ""
+
+
+def rq_save(rq, q, nm_, chat):
+    """Хизмат миқдори ёзилди → накладнойсиз ишга қўшилади."""
+    picks = P.wait_add_item(rq["job_id"], rq["iddoc"], nm_, q, rq["client"] or "та")
+    A.db().execute("UPDATE raspil_pending SET state='rpick' WHERE id=?", (rq["id"],)); A.db().commit()
+    send(chat, f"🔖 {P.clabel(P.wait_code(rq['job_id']))} · {P.mlabel(_jmach(rq['id']))}\n" + "\n".join(f"✅ {x['name']} — {P._n(x['m'])} {x.get('unit', '')}" for x in picks),
+         ikb([[("➕ Яна", f"rm:{rq['id']}")], [("✅ Тамом", f"kd:{rq['id']}")]]))
+
+
+def rq_unit(rw, chat, mid, parts):
+    """rq:<pid>:m|mm:<сон> — 50 дан катта метр: ишчи ўзи танлайди."""
+    rq = A.q("SELECT * FROM raspil_pending WHERE id=? AND rw_id=? AND state='rqty'", (int(parts[1]), rw["id"]), one=True)
+    if not rq or not rq["job_id"]:
+        return "Эскирган"
+    try:
+        q = float(parts[3].replace(" ", "").replace(",", "."))
+    except (IndexError, ValueError):
+        return "Хато"
+    if parts[2] == "mm":
+        q = q / 1000
+    edit(chat, mid, f"📏 {P._n(q)} м")
+    rq_save(dict(rq), q, rq["doc_no"], chat)
     return ""
 
 
@@ -2732,6 +2756,8 @@ def on_callback(cq):
                 edit(chat, mid, "✅ Сақланди.")
             elif parts[0] in ("rs", "rm"):                         # двухпилка хизмати (1С «Распил ОБЫЧНЫЙ»)
                 note = rsv_flow(rw, chat, mid, parts)
+            elif parts[0] == "rq":                                 # rq:<pid>:m|mm:<сон> — метр ёки мм
+                note = rq_unit(rw, chat, mid, parts)
             elif parts[0] in ("kb", "kc", "kn", "kr", "kv", "kg"):  # кусок омбори: сотиш / брон / қайтариш
                 note = kstore_sell(rw, chat, mid, parts)
             elif parts[0] in ("ks", "kk", "kx", "kw", "ko", "kz"):  # кусок: сотиш / омборга
