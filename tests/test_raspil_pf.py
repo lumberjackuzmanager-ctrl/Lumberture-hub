@@ -197,6 +197,9 @@ with A.app.app_context():
     A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
         {"gid": "ci101", "name": "Распил ЛДСП/ЛМДФ 5,796 кв", "m": 1200.4, "unit": "та"}]}}), wd)); A.db().commit()
     assert not P.approve_wait(wd, by="admin")[0]                    # шубҳали ҳажм (1200 та) — тасдиқланмайди
+    assert A.q("SELECT status FROM raspil_job WHERE id=?", (wd,), one=True)["status"] == "wait"   # тасдиқланмаса — рўйхатда қолади
+    A.db().execute("UPDATE raspil_job SET status='approving' WHERE id=?", (wd,)); A.db().commit()
+    assert P.approve_wait(wd, by="admin") == (False, "Топилмади ёки аввал тасдиқланган")      # иккинчи босиш (бир вақтда) — ёзмайди
 print("RASPIL PF OK")
 
 # цех ботида кусок сотилди (1С кусок тури) → черновикда каталог товари; проведен бўлганда бошқа кусок қайта сотилмайди

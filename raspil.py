@@ -1564,8 +1564,25 @@ def _approve_job(j, w, by=""):
 
 
 def approve_wait(jid, by=""):
-    """Накладнойсиз тасдиқлаш (мижоз товол қилган ва ҳ.к.): оддий нарх бўйича ҳисобланади."""
-    j = A.q("SELECT * FROM raspil_job WHERE id=? AND status='wait'", (jid,), one=True)
+    """Накладнойсиз тасдиқлаш (мижоз товол қилган ва ҳ.к.): оддий нарх бўйича ҳисобланади.
+    14.12: тугма икки марта босилса иш икки марта ёзилмасин (Ц… №2871) — аввал 'wait' → 'approving' (атомар)."""
+    db = A.db()
+    if db.execute("UPDATE raspil_job SET status='approving' WHERE id=? AND status='wait'", (jid,)).rowcount != 1:
+        db.commit()
+        return False, "Топилмади ёки аввал тасдиқланган"
+    db.commit()
+    try:
+        ok, txt = _approve_wait(jid, by)
+    except Exception:
+        ok, txt = False, "хато"
+        A.errlog.exception("approve_wait %s", jid)
+    if not ok:
+        db.execute("UPDATE raspil_job SET status='wait' WHERE id=? AND status='approving'", (jid,)); db.commit()
+    return ok, txt
+
+
+def _approve_wait(jid, by=""):
+    j = A.q("SELECT * FROM raspil_job WHERE id=? AND status='approving'", (jid,), one=True)
     if not j:
         return False, "Топилмади"
     w = json.loads(j["items"] or "{}").get("wait") or {}
