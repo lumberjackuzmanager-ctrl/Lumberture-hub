@@ -156,6 +156,18 @@ with A.app.app_context():
     P.auto_link_waits()
     w = A.q("SELECT status, iddoc, info FROM raspil_job WHERE id=?", (wj,), one=True)
     assert w["status"] == "linked" and w["iddoc"] == iddoc and f"Ц{code}" in w["info"], dict(w)
+    # 14.12 (эгаси): присадкада сўмда ёзилган фрезеровка (Ц384, Ц395) — аввал присадка иши сифатида, ровер эмас
+    wj = P.add_wait(rw, "job", 0, machine="pris", code=P.new_code("Азиз"))
+    A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
+        {"gid": "ci106", "name": "Услуга фрезеровка (обработка ЧПУ)", "m": 40000.0, "unit": "сўм"}]}}), wj)); A.db().commit()
+    calls, orig_p, orig_w = [], P.record_pris, P.record_work_lines
+    P.record_pris = lambda *a, **k: (calls.append("pris"), (777, ""))[1]
+    P.record_work_lines = lambda *a, **k: (calls.append(a[1]), (None, "йўқ"))[1]
+    try:
+        ok, txt = P._link_wait(wj, iddoc, "1", "Азиз мебель")
+    finally:
+        P.record_pris, P.record_work_lines = orig_p, orig_w
+    assert ok and calls == ["pris"], (ok, txt, calls)
 print("RASPIL PF OK")
 
 # цех ботида кусок сотилди (1С кусок тури) → черновикда каталог товари; проведен бўлганда бошқа кусок қайта сотилмайди

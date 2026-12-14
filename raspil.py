@@ -1432,19 +1432,26 @@ def _link_wait(jid, iddoc, doc_no, client, by=""):
         return True, f"№{doc_no}га уланди: кусок"
     if kind == "job":                                     # присадка/кромка/овал/утолщенка/ровер — накладнойдаги шу станок иши тўлиқ
         m = j["machine"]
+        ms = [m]
         if m != "rover" and any((p.get("unit") == "сўм") for p in (w.get("pick") or [])):
-            m = "rover"                                   # суммада ёзилган иш (фрезеровка/ЧПУ) — накладнойда ровер хизмати бўлиб тушади (26.10)
+            # суммада ёзилган иш (фрезеровка/ЧПУ) — накладнойда ровер хизмати бўлиб тушади (26.10);
+            # 14.12 (эгаси): присадкада ҳам фрезеровка қилинади (Ц384, Ц395) — аввал присадка иши, бўлмаса ровер
+            ms = [m, "rover"] if m == "pris" else ["rover"]
         tag = f"накладнойсиз иш №{jid} уланди" + (f" ({by})" if by else "")
-        if m == "rover":                                  # ровер: накладнойдаги ровер хизмати (сумма солиштирилмайди)
-            jid2, err = record_work_lines(rw, m, iddoc, doc_no, client, None, j["photo"], j["msg_id"], _ts(j["at"]), who=who, info=tag)
-            if jid2 and w.get("note"):
-                A.db().execute("UPDATE raspil_job SET text=? WHERE id=?", (w["note"][:200], jid2)); A.db().commit()
-        elif m == "dp":
-            jid2, err = record_dp_rest(rw, iddoc, doc_no, client, who, tag, _ts(j["at"]))
-        elif m in WORK:
-            jid2, err = record_work_lines(rw, m, iddoc, doc_no, client, None, j["photo"], j["msg_id"], _ts(j["at"]), who=who, info=tag)
-        else:
-            jid2, err = record_pris(rw, iddoc, doc_no, client, j["photo"], j["msg_id"], _ts(j["at"]), None, m, who=who, info=tag)
+        jid2, err = None, ""
+        for m in ms:
+            if m == "rover":                              # ровер: накладнойдаги ровер хизмати (сумма солиштирилмайди)
+                jid2, err = record_work_lines(rw, m, iddoc, doc_no, client, None, j["photo"], j["msg_id"], _ts(j["at"]), who=who, info=tag)
+                if jid2 and w.get("note"):
+                    A.db().execute("UPDATE raspil_job SET text=? WHERE id=?", (w["note"][:200], jid2)); A.db().commit()
+            elif m == "dp":
+                jid2, err = record_dp_rest(rw, iddoc, doc_no, client, who, tag, _ts(j["at"]))
+            elif m in WORK:
+                jid2, err = record_work_lines(rw, m, iddoc, doc_no, client, None, j["photo"], j["msg_id"], _ts(j["at"]), who=who, info=tag)
+            else:
+                jid2, err = record_pris(rw, iddoc, doc_no, client, j["photo"], j["msg_id"], _ts(j["at"]), None, m, who=who, info=tag)
+            if jid2:
+                break
         if not jid2:
             return False, f"№{doc_no}: {err}"
         A.db().execute("UPDATE raspil_job SET status='linked', iddoc=?, doc_no=?, info=? WHERE id=?",
