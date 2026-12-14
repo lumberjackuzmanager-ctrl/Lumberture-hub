@@ -196,6 +196,13 @@ with A.app.app_context():
     wd = P.add_wait(rw, "job", 0, machine="dp", code=P.new_code("Азиз"))
     A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
         {"gid": "ci101", "name": "Распил ЛДСП/ЛМДФ 5,796 кв", "m": 1200.4, "unit": "та"}]}}), wd)); A.db().commit()
+    wu = P.add_wait(rw, "job", 0, machine="dp", code=P.new_code("Азиз"))      # «под углом» — каталог нархи ÷ лист нархи
+    con.execute("INSERT INTO cat_items(id,node,name,lc,unit,cur,price,svc,kind,skey,deleted,manual,src_manual) VALUES(130,3,'Распил под углом','распил под углом','кол-в',1,5000,1,'svc','x:i130',0,1,1)")
+    A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
+        {"gid": "ci130", "name": "Распил под углом", "m": 12.0, "unit": "та"}]}}), wu)); A.db().commit()
+    ok, txt = P.approve_wait(wu, by="admin")
+    nj = A.q("SELECT * FROM raspil_job WHERE iddoc=? AND status='ok'", (f"wait:{wu}",), one=True)
+    assert ok and nj and nj["sheets"] > 0, (txt, dict(nj or {}))
     assert not P.approve_wait(wd, by="admin")[0]                    # шубҳали ҳажм (1200 та) — тасдиқланмайди
     assert A.q("SELECT status FROM raspil_job WHERE id=?", (wd,), one=True)["status"] == "wait"   # тасдиқланмаса — рўйхатда қолади
     A.db().execute("UPDATE raspil_job SET status='approving' WHERE id=?", (wd,)); A.db().commit()

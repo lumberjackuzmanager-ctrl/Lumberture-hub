@@ -1529,8 +1529,14 @@ def _approve_job(j, w, by=""):
     m = j["machine"]
     if m == "dp":                                         # двухпилка: ишчи ёзган распил хизматлари → лист/кусок/45° (накладнойдагидек)
         U = {"та": "кол-в", "м": "пог.м", "м²": "кв.м"}
-        dl = [dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=float(p.get("m") or 0), unit=U.get(p.get("unit"), p.get("unit") or ""))
-              for i, p in enumerate(w.get("pick") or [], 1)]
+        def _pr(gid):                                     # «под углом» — сумма ÷ лист нархи: каталог нархи (сўм) керак
+            try:
+                r = A.q("SELECT price, cur FROM cat_items WHERE id=?", (int(str(gid)[2:]),), one=True) if str(gid or "").startswith("ci") else None
+            except ValueError:
+                r = None
+            return float(r["price"] or 0) if r and r["cur"] == 1 else 0.0
+        dl = [dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=float(p.get("m") or 0), unit=U.get(p.get("unit"), p.get("unit") or ""),
+                   price_uzs=_pr(p.get("gid"))) for i, p in enumerate(w.get("pick") or [], 1)]
         if any((x["unit"] == "кол-в" and x["qty"] > 60) or (x["unit"] == "кв.м" and x["qty"] > 60) for x in dl):
             return False, "Ҳажм шубҳали (ботда нотўғри ёзилган) — накладной рақамини киритиб уланг"
         _t, tm, det = calc(dl)
