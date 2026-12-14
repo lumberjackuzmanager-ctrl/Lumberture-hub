@@ -925,6 +925,10 @@ def sheet_items(lines):
     for k, lab in (("main", "Лист (накладнойда кўрсатилмаган)"), ("hdf", "ХДФ (накладнойда кўрсатилмаган)")):
         if caps[k] > 0 and not any(i["kind"] == k for i in items):
             items.append(dict(key=f"r{k}", label=lab, qty=caps[k], kind=k))
+    # 14.12 (эгаси): распил сотилган листдан кўп — ортиғи мижоз ўзи олиб келган лист (№7305: распил 34, лист 15)
+    extra = round(caps["main"] - sum(i["qty"] for i in items if i["kind"] == "main"), 3)
+    if extra > 0.001:
+        items.append(dict(key="rmain", label="Мижоз листи (распил бор, лист сотилмаган)", qty=extra, kind="main"))
     return items, caps, cheap
 
 
@@ -1460,7 +1464,10 @@ def _link_wait(jid, iddoc, doc_no, client, by=""):
         return True, f"№{doc_no}га уланди: {MACHINES.get(m, m).split(' (')[0].lower()} иши ҳисобланди"
     st = items_state(iddoc)
     got, total = [], 0.0
-    for it in [i for i in st["items"] if i["kind"] == kind and i["left"] > 0.001]:
+    its = [i for i in st["items"] if i["kind"] == kind and i["left"] > 0.001]
+    if kind == "own":                                     # 14.12: мижоз листи накладнойда оддий распил бўлиб ёзилган — шу распил ҳам
+        its += [i for i in st["items"] if i["kind"] == "main" and i["left"] > 0.001]
+    for it in its:
         if need - total <= 0.001:
             break
         x = min(it["left"], need - total)
@@ -1480,6 +1487,37 @@ def _link_wait(jid, iddoc, doc_no, client, by=""):
     return True, msg
 
 
+def _approve_job(j, w, by=""):
+    """Кромка/овал/присадка/утолщенка/ровер — накладнойсиз тасдиқ: ишчи ботда танлаган хизмат ва ҳажм KPI'га."""
+    lines = []
+    for i, p in enumerate(w.get("pick") or [], 1):
+        m = float(p.get("m") or 0)
+        if p.get("unit") == "сўм":
+            lines.append(dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=1.0, unit="шт", uzs=m, price_uzs=m))
+        else:
+            lines.append(dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=m, unit="пог.м" if p.get("unit") == "м" else (p.get("unit") or ""), uzs=0, price_uzs=0))
+    rw = dict(A.q("SELECT * FROM ready_workers WHERE id=?", (j["rw_id"],), one=True) or {"id": j["rw_id"], "kw_id": j["op_id"]})
+    who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=j["day"], machine=j["machine"], crew_id=j["crew_id"])
+    fake, tag = f"wait:{j['id']}", f"накладнойсиз тасдиқланди №{j['id']}" + (f" ({by})" if by else "")
+    m = j["machine"]
+    if m not in WORK and m not in ("pris", "utol"):
+        return False, "Бу иш ҳажми накладнойдан олинади — накладной рақамини киритиб уланг"
+    ms = [m, "rover"] if m == "pris" else [m]
+    jid2, err = None, "ҳажм йўқ"
+    for m in ms:
+        if m in WORK:
+            jid2, err = record_work_lines(rw, m, fake, "", "", None, j["photo"], j["msg_id"], _ts(j["at"]), who=who, info=tag, lines=lines)
+        else:
+            jid2, err = record_pris(rw, fake, "", "", j["photo"], j["msg_id"], _ts(j["at"]), None, m, who=who, info=tag, lines=lines)
+        if jid2:
+            break
+    if not jid2:
+        return False, err
+    A.db().execute("UPDATE raspil_job SET status='linked', info=? WHERE id=?", (f"накладнойсиз тасдиқланди ({by})"[:200], j["id"]))
+    A.db().commit()
+    return True, f"Тасдиқланди: {MACHINES.get(m, m).split(' (')[0].lower()} иши ҳисобланди"
+
+
 def approve_wait(jid, by=""):
     """Накладнойсиз тасдиқлаш (мижоз товол қилган ва ҳ.к.): оддий нарх бўйича ҳисобланади."""
     j = A.q("SELECT * FROM raspil_job WHERE id=? AND status='wait'", (jid,), one=True)
@@ -1487,6 +1525,8 @@ def approve_wait(jid, by=""):
         return False, "Топилмади"
     w = json.loads(j["items"] or "{}").get("wait") or {}
     kind, n = w.get("kind", "main"), float(w.get("n") or 0)
+    if kind == "job" and w.get("pick"):                  # 14.12 (эгаси): накладнойга ёзилмай проведен бўлган — ишчи ёзган ҳажм бўйича
+        return _approve_job(j, w, by)
     if kind in ("job", "sale"):
         return False, "Бу иш ҳажми накладнойдан олинади — накладной рақамини киритиб уланг"
     sheets = round(n * item_factor(kind, False), 3)
@@ -1660,12 +1700,12 @@ def work_part(iddoc, machine):
     return dict(out)
 
 
-def record_work_lines(rw, machine, iddoc, doc_no, client, nos=None, photo="", msg_id=None, at=None, who=None, info="бот", meters=None):
+def record_work_lines(rw, machine, iddoc, doc_no, client, nos=None, photo="", msg_id=None, at=None, who=None, info="бот", meters=None, lines=None):
     """Кромка/овал/утолщенка/ровер: танланган қаторлар тугади (nos=None — қолганининг ҳаммаси).
     meters — битта қатордан қанча метр қилинди (қисман); қолгани тугаса — қатор тугади. -> (job_id, None) | (None, сабаб)"""
     import c1
     at = at or _now()
-    lines = sale_lines(iddoc)
+    lines = sale_lines(iddoc) if lines is None else lines   # lines — накладнойсиз тасдиқлашда ишчи ёзган ҳажм
     wl = work_lines(machine, lines)
     if not wl:
         return None, f"накладнойда {MACHINES.get(machine, machine).split(' (')[0].lower()} иши йўқ"
@@ -2281,7 +2321,7 @@ def pris_done(iddoc, machine="pris"):
     return min(1.0, round(f, 4))
 
 
-def record_pris(rw, iddoc, doc_no, client, photo="", msg_id=None, at=None, frac=None, machine="pris", who=None, info="бот"):
+def record_pris(rw, iddoc, doc_no, client, photo="", msg_id=None, at=None, frac=None, machine="pris", who=None, info="бот", lines=None):
     """Присадка/кромка/овал/утолщенка/ровер бажарилди (frac — қисми, масалан 0.5; None — қолганининг ҳаммаси).
     -> (job_id, None) | (None, сабаб)"""
     import c1
@@ -2292,7 +2332,7 @@ def record_pris(rw, iddoc, doc_no, client, photo="", msg_id=None, at=None, frac=
         return None, f"аввал тўлиқ ҳисобланган ({prev['at'][8:10]}.{prev['at'][5:7]} {prev['at'][11:16]})"
     drop_estimates(iddoc, machine)
     frac = left if frac is None else min(frac, left)
-    lines = sale_lines(iddoc)
+    lines = sale_lines(iddoc) if lines is None else lines
     pcs, psum, det = job_calc(machine, lines)
     if pcs <= 0 and psum <= 0:
         return None, f"накладнойда {MACHINES.get(machine, machine).split(' (')[0].lower()} иши йўқ"

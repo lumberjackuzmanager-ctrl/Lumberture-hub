@@ -168,6 +168,25 @@ with A.app.app_context():
     finally:
         P.record_pris, P.record_work_lines = orig_p, orig_w
     assert ok and calls == ["pris"], (ok, txt, calls)
+    # 14.12 (эгаси): распил сотилган листдан кўп — ортиғи мижоз листи (№7305: распил 34, лист 15 → 19 та мижозники)
+    its, caps, _ch = P.sheet_items([dict(no=1, name="Распил ЛДСП/ЛМДФ 4,5 кв - 5 кв (Пакетный)", qty=34, unit="кол-в"),
+                                    dict(no=2, name="ДСП 16мм 2750*1830 (Кроностар)", qty=15, unit="лист")])
+    assert [(i["key"], i["qty"], i["kind"]) for i in its] == [("m2", 15.0, "main"), ("rmain", 19.0, "main")] and caps["main"] == 34, its
+    its, caps, _ch = P.sheet_items([dict(no=1, name="Распил ЛДСП/ЛМДФ 5,796 кв (Пакетный)", qty=1, unit="кол-в")])
+    assert [(i["key"], i["qty"]) for i in its] == [("rmain", 1.0)], its
+    # 14.12 (эгаси): Ц73 — овал накладнойга ёзилмай проведен бўлган; «✔ Подтвердить» — ишчи ёзган 3 м KPI'га
+    wj = P.add_wait(rw, "job", 0, machine="oval", code=P.new_code("Азиз"))
+    A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
+        {"gid": "ci104", "name": "Услуга Овал Эггер 19/0,8 Бежевый ПВХ ST9", "m": 3.0, "unit": "м"}]}}), wj)); A.db().commit()
+    ok, txt = P.approve_wait(wj, by="admin")
+    assert ok, txt
+    nj = A.q("SELECT * FROM raspil_job WHERE iddoc=? AND status='ok'", (f"wait:{wj}",), one=True)
+    assert nj and nj["machine"] == "oval" and "3" in nj["detail"] and A.q("SELECT status FROM raspil_job WHERE id=?", (wj,), one=True)["status"] == "linked", dict(nj or {})
+    assert not P.approve_wait(wj, by="admin")[0]                    # иккинчи марта — йўқ
+    wd = P.add_wait(rw, "job", 0, machine="dp", code=P.new_code("Азиз"))
+    A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
+        {"gid": "ci101", "name": "Распил ЛДСП/ЛМДФ 5,796 кв", "m": 1.0, "unit": "та"}]}}), wd)); A.db().commit()
+    assert not P.approve_wait(wd, by="admin")[0]
 print("RASPIL PF OK")
 
 # цех ботида кусок сотилди (1С кусок тури) → черновикда каталог товари; проведен бўлганда бошқа кусок қайта сотилмайди
