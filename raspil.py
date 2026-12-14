@@ -1397,16 +1397,26 @@ def record_dp_rest(rw, iddoc, doc_no, client, who, info, at):
     import c1
     st = doc_state(iddoc)
     ex, m45 = max(0.0, st["left"]["extra"]), max(0.0, st["left"]["m45"])
+    mn = hd = 0.0
+    det = [d for d in st["det"] if grp(d[0]) == "extra"]
     if ex <= 0.001 and m45 <= 0.001:
-        return None, "накладнойда двухпилка иши йўқ ёки аввал ҳисобланган"
+        # 14.12 (эгаси): двухпилкада оддий лист/ташқаридан кесилган (№7419, №7425…) — арра ҳисобламаган листлар двухпилкачига
+        mn, hd = max(0.0, st["left"]["main"]), max(0.0, st["left"]["hdf"])
+        det = [d for d in st["det"] if grp(d[0]) in ("main", "hdf")]
+        if mn + hd <= 0.001:
+            return None, "накладнойда двухпилка иши йўқ ёки аввал ҳисобланган"
     lines = sale_lines(iddoc)
-    det = [d for d in st["det"] if grp(d[0]) == "extra"] + ([("45° / бурчак", m45, "м", 0, "")] if m45 > 0.001 else [])
+    det += ([("45° / бурчак", m45, "м", 0, "")] if m45 > 0.001 else [])
+    return _dp_insert(rw, who, at, iddoc, doc_no, client, ex, m45, mn, hd, det, info, materials(lines))
+
+
+def _dp_insert(rw, who, at, iddoc, doc_no, client, ex, m45, mn, hd, det, info, mats):
     db = A.db()
     jid = db.execute("INSERT INTO raspil_job(machine, at, day, crew_id, op_id, helper_id, rw_id, text, iddoc, doc_no, client, sheets, m45, detail, "
-                     "status, info, mats, items, sh_extra) VALUES('dp',?,?,?,?,?,?,?,?,?,?,?,?,?,'ok',?,?,'',?)",
+                     "status, info, mats, items, sh_extra, sh_main, sh_hdf) VALUES('dp',?,?,?,?,?,?,?,?,?,?,?,?,?,'ok',?,?,'',?,?,?)",
                      (_fmt(at), who["day"], who["crew_id"], who["op_id"], who["helper_id"], rw["id"], "двухпилка", iddoc, doc_no, client,
-                      round(ex, 3), round(m45, 3), json.dumps(det, ensure_ascii=False), info, json.dumps(materials(lines), ensure_ascii=False),
-                      round(ex, 3))).lastrowid
+                      round(ex + mn + hd, 3), round(m45, 3), json.dumps(det, ensure_ascii=False), info, json.dumps(mats, ensure_ascii=False),
+                      round(ex, 3), round(mn, 3), round(hd, 3))).lastrowid
     db.commit()
     sync_kpi(who["day"])
     return jid, None
@@ -1517,6 +1527,24 @@ def _approve_job(j, w, by=""):
     who = dict(op_id=j["op_id"], helper_id=j["helper_id"], day=pay_day(j["day"], j["op_id"]), machine=j["machine"], crew_id=j["crew_id"])
     fake, tag = f"wait:{j['id']}", f"накладнойсиз тасдиқланди №{j['id']}" + (f" ({by})" if by else "")
     m = j["machine"]
+    if m == "dp":                                         # двухпилка: ишчи ёзган распил хизматлари → лист/кусок/45° (накладнойдагидек)
+        U = {"та": "кол-в", "м": "пог.м", "м²": "кв.м"}
+        dl = [dict(no=i, gid=p.get("gid"), name=p.get("name") or "", qty=float(p.get("m") or 0), unit=U.get(p.get("unit"), p.get("unit") or ""))
+              for i, p in enumerate(w.get("pick") or [], 1)]
+        if any((x["unit"] == "кол-в" and x["qty"] > 60) or (x["unit"] == "кв.м" and x["qty"] > 60) for x in dl):
+            return False, "Ҳажм шубҳали (ботда нотўғри ёзилган) — накладной рақамини киритиб уланг"
+        _t, tm, det = calc(dl)
+        g = {"main": 0.0, "hdf": 0.0, "extra": 0.0}
+        for lab, _q, _u, sv, _nt in det:
+            g[grp(lab)] += sv
+        if sum(g.values()) + tm <= 0.001:
+            return False, "ҳажм йўқ"
+        if tm > 0.001:
+            det = det + [("45° / бурчак", tm, "м", 0, "")]
+        jid2, _e = _dp_insert(rw, who, _ts(j["at"]), f"wait:{j['id']}", "", "", g["extra"], tm, g["main"], g["hdf"], det, tag, [])
+        A.db().execute("UPDATE raspil_job SET status='linked', info=? WHERE id=?", (f"накладнойсиз тасдиқланди ({by})"[:200], j["id"]))
+        A.db().commit()
+        return True, "Тасдиқланди: двухпилка иши ҳисобланди"
     if m not in WORK and m not in ("pris", "utol"):
         return False, "Бу иш ҳажми накладнойдан олинади — накладной рақамини киритиб уланг"
     ms = [m, "rover"] if m == "pris" else [m]
@@ -3027,6 +3055,14 @@ def _basis_loop():
                     kroy_sync(today.isoformat()[:7])
                     if auto_on(today.isoformat()):
                         resync_month(today.isoformat()[:7])   # KPI ва табел ботдан ўзи тўлади (қўлдагига тегмайди)
+                    wa = A.get_setting("wait_approve_ids", "") or ""
+                    if wa.strip():                        # patch_once орқали: эгаси тасдиқлаган накладнойсиз ишлар (id вергул билан)
+                        A.set_settings(wait_approve_ids="")
+                        for x in re.findall(r"\d+", wa):
+                            ok, txt = approve_wait(int(x), by="эгаси")
+                            if not ok:
+                                A.db().execute("UPDATE raspil_job SET info=? WHERE id=? AND status='wait'", (f"⚠️ тасдиқланмади: {txt}"[:200], int(x)))
+                                A.db().commit()
                     rs = A.get_setting("kpi_resync_days", "") or ""
                     if rs.strip():                        # patch_once орқали: «2026-11-25,2026-11-27» — шу кунлар KPI'си бир марта қайта ёзилади
                         A.set_settings(kpi_resync_days="")

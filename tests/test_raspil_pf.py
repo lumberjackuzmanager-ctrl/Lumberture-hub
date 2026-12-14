@@ -190,7 +190,13 @@ with A.app.app_context():
     wd = P.add_wait(rw, "job", 0, machine="dp", code=P.new_code("Азиз"))
     A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
         {"gid": "ci101", "name": "Распил ЛДСП/ЛМДФ 5,796 кв", "m": 1.0, "unit": "та"}]}}), wd)); A.db().commit()
-    assert not P.approve_wait(wd, by="admin")[0]
+    ok, txt = P.approve_wait(wd, by="admin")                        # 14.12: двухпилка ҳам — ишчи ёзган распил бўйича
+    nj = A.q("SELECT * FROM raspil_job WHERE iddoc=? AND status='ok'", (f"wait:{wd}",), one=True)
+    assert ok and nj and nj["machine"] == "dp" and nj["sheets"] == 1.0 and nj["sh_main"] == 1.0, (txt, dict(nj or {}))
+    wd = P.add_wait(rw, "job", 0, machine="dp", code=P.new_code("Азиз"))
+    A.db().execute("UPDATE raspil_job SET items=? WHERE id=?", (json.dumps({"wait": {"kind": "job", "n": 0, "pick": [
+        {"gid": "ci101", "name": "Распил ЛДСП/ЛМДФ 5,796 кв", "m": 1200.4, "unit": "та"}]}}), wd)); A.db().commit()
+    assert not P.approve_wait(wd, by="admin")[0]                    # шубҳали ҳажм (1200 та) — тасдиқланмайди
 print("RASPIL PF OK")
 
 # цех ботида кусок сотилди (1С кусок тури) → черновикда каталог товари; проведен бўлганда бошқа кусок қайта сотилмайди
