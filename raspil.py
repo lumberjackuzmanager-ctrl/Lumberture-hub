@@ -2834,9 +2834,11 @@ def notify_mgr(code):
         A.errlog.exception("notify_mgr")
 
 
-def auto_link_waits(days=30, ahead=10):
+def auto_link_waits(days=400, ahead=10, back=20):
     """Накладнойсиз иш → 1С'да проведен накладной топилса, ўзи улайди:
-    1) код (Ц27) накладной изоҳида ёки қатор изоҳида; 2) ишчи ёзган телефон мижоз телефонига мос. -> уланганлар сони"""
+    1) код (Ц27) накладной изоҳида ёки қатор изоҳида; 2) ишчи ёзган телефон мижоз телефонига мос. -> уланганлар сони
+    14.12 (эгаси): эски ишлар ҳам текширилади (аввал 30 кун эди); код бўйича — иш кунидан 20 кун ОЛДИНГИ накладной ҳам
+    (накладной олдин очилиб, иш кейин ботда ёзилган ҳоллар: Ц300 → №7451 ва ҳ.к.)."""
     import c1
     try:
         kusok_auto_sold()
@@ -2851,7 +2853,7 @@ def auto_link_waits(days=30, ahead=10):
     if not all_w:
         return n_pf
     jr = dict(c1.journal())
-    pfj, pfn, pfh, pfc = _pf_sales_meta(date.today() - timedelta(days=days + 1))   # платформада проведен накладнойлар ҳам (1С ўчгач)
+    pfj, pfn, pfh, pfc = _pf_sales_meta(date.today() - timedelta(days=days + back + 1))   # платформада проведен накладнойлар ҳам (1С ўчгач)
     jr.update(pfj)
     n = n_pf
     refd = [(w, (json.loads(w["items"] or "{}").get("wait") or {}).get("ref")) for w in all_w]
@@ -2887,7 +2889,7 @@ def auto_link_waits(days=30, ahead=10):
         all_w = waits(days=days)
     coded = [w for w in all_w if w.get("code")]
     if coded:
-        d_min = min(_ts(w["at"]).date() for w in coded)
+        d_min = min(_ts(w["at"]).date() for w in coded) - timedelta(days=back)
         docs = {k: v for k, v in jr.items() if v["kind"] == 210 and v["posted"] and not v["deleted"] and v["date"] and v["date"] >= d_min}
         notes = {}
         for r in c1.table("DT210"):
@@ -2899,11 +2901,15 @@ def auto_link_waits(days=30, ahead=10):
         head = {**{h["IDDOC"]: h["SP232"] for h in c1.table("DH210")}, **pfh}
         for w in coded:
             rx, d0 = _code_re(w["code"]), _ts(w["at"]).date()
-            hits = sorted((v["date"], k, v["no"]) for k, v in docs.items() if d0 <= v["date"] <= d0 + timedelta(days=ahead) and rx.search(notes.get(k, "")))
+            hits = sorted((abs((v["date"] - d0).days), v["date"] < d0, v["date"], k, v["no"]) for k, v in docs.items()
+                          if d0 - timedelta(days=back) <= v["date"] <= d0 + timedelta(days=ahead) and rx.search(notes.get(k, "")))
             if not hits:
                 continue
-            _d, iddoc, no = hits[0]
-            ok, txt = link_wait(w["id"], iddoc, no, (cl.get(head.get(iddoc)) or {}).get("name", ""), by=f"автомат: Ц{w['code']}")
+            ok = False
+            for *_x, iddoc, no in hits:                   # энг яқин санадагидан бошлаб; бирида бўлмаса — кейингисига
+                ok, txt = link_wait(w["id"], iddoc, no, (cl.get(head.get(iddoc)) or {}).get("name", ""), by=f"автомат: Ц{w['code']}")
+                if ok:
+                    break
             if ok:
                 n += 1
                 _notify(w["rw_id"], f"✅ {clabel(w['code'])} — тўланди (№{no}). Деталларни бериш мумкин.")

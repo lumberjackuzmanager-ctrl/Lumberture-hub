@@ -144,6 +144,18 @@ with A.app.app_context():
     assert w["status"] == "linked" and w["iddoc"] == iddoc, (n, dict(w))
     done = A.q("SELECT COALESCE(SUM(sh_main),0) FROM raspil_job WHERE iddoc=? AND status='ok'", (iddoc,), one=True)[0]
     assert done == 2.0, done
+    # 14.12 (эгаси): код изоҳда — накладной ишдан 20 кун олдингача ва 30 кундан эски иш ҳам уланади (Ц300 → №7451 ҳоли)
+    code = P.new_code("Азиз")
+    wj = P.add_wait(rw, "main", 1, code=code)
+    old_at = (datetime.datetime.now() - datetime.timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
+    A.db().execute("UPDATE raspil_job SET at=?, day=? WHERE id=?", (old_at, old_at[:10], wj))
+    A.db().execute("UPDATE erp_docs SET date=?, note=? WHERE id=?",
+                   ((datetime.date.today() - datetime.timedelta(days=55)).isoformat(), f"ц{code} азиз", int(iddoc[3:])))
+    A.db().commit()
+    assert P.auto_link_waits(back=10) == 0 and A.q("SELECT status FROM raspil_job WHERE id=?", (wj,), one=True)["status"] == "wait"
+    P.auto_link_waits()
+    w = A.q("SELECT status, iddoc, info FROM raspil_job WHERE id=?", (wj,), one=True)
+    assert w["status"] == "linked" and w["iddoc"] == iddoc and f"Ц{code}" in w["info"], dict(w)
 print("RASPIL PF OK")
 
 # цех ботида кусок сотилди (1С кусок тури) → черновикда каталог товари; проведен бўлганда бошқа кусок қайта сотилмайди
