@@ -1855,6 +1855,41 @@ def tgu_state(dt=None, urgent=False):
         return False, "пауза между сообщениями", na - ts
     return True, "", 0
 
+STALE_KINDS = ("reminder", "balance")   # ичидаги қарз суммаси ўша кунники — кейинги кунга ўтса юборилмайди
+
+
+def _refresh_stale(r, target):
+    """16.12 (эгаси): кечаги эслатма бугун кетяпти — ичидаги қарз ва сана эски (Алишер КП2: 15.12 да $3 500 тўлаган,
+    16.12 да «14.12 ҳолатига $4 018» кетган). Мижоз ҳали қарздор бўлса — бугунги сумма билан янги матн, бўлмаса — юборилмайди."""
+    def drop(why):
+        db().execute("UPDATE tg_out SET status='expired', error=? WHERE id=?", (why, r["id"])); db().commit()
+    if r["kind"] != "reminder" or not r["client_id"] or not target:
+        drop("Эски хабар — ўз кунида кетмади, юборилмайди")
+        return None
+    mind = parse_float(get_setting("client_min_usd", "10"), 10)
+    if not target["active"] or not target["sms_enabled"] or client_usd_balance(target["id"]) < mind:
+        drop("Эски эслатма — мижоз тўлаган ёки эслатма ўчирилган, юборилмайди")
+        return None
+    today = date.today().isoformat()
+    if scalar("SELECT COUNT(*) FROM tg_out WHERE client_id=? AND kind='reminder' AND id<>? AND (substr(created_at,1,10)=? OR substr(COALESCE(sent_at,''),1,10)=?)",
+              (r["client_id"], r["id"], today, today)):
+        drop("Эски эслатма — бугун бошқа эслатма бор, юборилмайди")
+        return None
+    text = client_reminder_text(target)
+    db().execute("UPDATE tg_out SET text=?, error=?, created_at=? WHERE id=?",
+                 (text, "матн янгиланди (эски эслатма, бугунги сумма)", now(), r["id"])); db().commit()
+    return q("SELECT * FROM tg_out WHERE id=?", (r["id"],), one=True)
+
+
+def tg_retry_failed(today=None):
+    """«Повторить»: хато/эскирган хабарлар қайта навбатга. Эски эслатмалар (бугундан олдинги) қайта қўйилмайди — сумма эскирган (16.12)."""
+    n = db().execute(f"UPDATE tg_out SET status='pending', next_try=0, created_at=? WHERE status IN ('failed','expired') "
+                     f"AND (kind NOT IN ({','.join('?' * len(STALE_KINDS))}) OR substr(created_at,1,10)=?)",
+                     (now(),) + STALE_KINDS + ((today or date.today()).isoformat(),)).rowcount
+    db().commit()
+    return n
+
+
 def process_tg_one(dt=None):
     """Отправить ОДНО сообщение из очереди Telegram-аккаунта с соблюдением лимитов. -> секунд до следующей попытки."""
     dt = dt or datetime.now()
@@ -1888,6 +1923,10 @@ def process_tg_one(dt=None):
             set_settings(tgu_wait_reason="")
         return 15
     target = get_tenant(r["tenant_id"]) if r["tenant_id"] else (q("SELECT * FROM clients WHERE id=?", (r["client_id"],), one=True) if r["client_id"] else None)
+    if r["kind"] in STALE_KINDS and (r["created_at"] or "")[:10] < dt.strftime("%Y-%m-%d"):
+        r = _refresh_stale(r, target)
+        if r is None:
+            return 1
     api_id, api_hash = tgu_cfg()
     try:
         fl = r["file"] if "file" in r.keys() and r["file"] else None
@@ -3172,8 +3211,8 @@ def tgu_action(act, f):
             db().commit(); tg_event.set()
             flash("Тестовое сообщение поставлено в очередь — результат в «Журнал сообщений» через несколько секунд", "ok")
         elif act == "tgu_retry":
-            n = db().execute("UPDATE tg_out SET status='pending', next_try=0, created_at=? WHERE status IN ('failed','expired')", (now(),)).rowcount
-            db().commit(); tg_event.set()
+            n = tg_retry_failed()
+            tg_event.set()
             flash(f"Повторно в очереди: {n}", "ok")
         elif act == "tgu_resume":
             set_settings(tgu_flood_until="0", tgu_next_at="0", tgu_peer_flood_at="")

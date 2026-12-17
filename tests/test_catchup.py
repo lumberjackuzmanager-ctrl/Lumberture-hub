@@ -105,3 +105,14 @@ with A.app.app_context():
     A.process_tg_one()
     assert A.q("SELECT status FROM tg_out WHERE text='new1'", one=True)["status"] == "pending"
 print("KNOWN TESTS PASSED")
+# ---- 16.12: «Повторить» кечаги эслатмани қайта қўймайди (накладной хабари қайтади)
+with A.app.app_context():
+    A.db().execute("DELETE FROM tg_out"); A.db().commit()
+    for k in ("reminder", "invoice"):
+        A.db().execute("INSERT INTO tg_out(kind,phone,name,text,status,created_at) VALUES(?,?,?,?,'failed',?)", (k, "+998901112233", "X", k, "2026-01-10 10:00:00"))
+    A.db().commit()
+    from datetime import date as _d
+    assert A.tg_retry_failed(_d(2026, 1, 11)) == 1
+    st = dict(A.q("SELECT kind, status FROM tg_out"))
+    assert st == {"reminder": "failed", "invoice": "pending"}, st
+print("STALE RETRY OK")

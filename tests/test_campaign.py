@@ -67,3 +67,30 @@ with A.app.app_context():
     A.db().execute("UPDATE tg_out SET created_at='2026-12-10 10:00:00'"); A.db().commit()   # тест 14.12 да юрса — юқоридаги хабарлар «бугун кетган» бўлиб қолмасин
     assert A.camp_debt_until() == "2026-12-13" and A.run_client_reminders(date(2026, 12, 14)) == 1
 print("OK campaign")
+
+# ---- 16.12 (эгаси): кечаги эслатма бугун кетса — бугунги сумма ва сана билан; тўлаган мижозга — кетмайди; бугун бошқаси бўлса — кетмайди
+import datetime as _dt
+OLD = (datetime.now() - _dt.timedelta(days=2)).strftime("%Y-%m-%d 10:00:00")
+class _S(FS):
+    def send(self, *a, **k): return {"status": "sent"}
+A.tgu_sender = lambda: _S()
+with A.app.app_context():
+    A.db().execute("DELETE FROM tg_out"); A.db().commit()
+    q1 = ids["Қарздор"]
+    A.db().execute("INSERT INTO tg_out(client_id,kind,phone,name,text,status,created_at) VALUES(?,'reminder','+998901112233','Қарздор',"
+                   "'ЭСКИ: на 14.12 $4 018','pending',?)", (q1, OLD)); A.db().commit()
+    A.set_settings(tgu_next_at="0", tgu_daily_cap="0")
+    A.process_tg_one(datetime.now())
+    r = A.q("SELECT * FROM tg_out", one=True)
+    assert r["status"] == "sent" and "ЭСКИ" not in r["text"] and A.ddmm(date.today()) in r["text"] and "1 200" in r["text"], dict(r)
+    # иккинчиси: бугун эслатма аллақачон кетган — эски навбатдагиси ташланади
+    A.db().execute("INSERT INTO tg_out(client_id,kind,phone,name,text,status,created_at) VALUES(?,'reminder','+998901112233','Қарздор','ЭСКИ2','pending',?)", (q1, OLD))
+    A.db().commit(); A.set_settings(tgu_next_at="0")
+    A.process_tg_one(datetime.now())
+    assert A.q("SELECT status FROM tg_out WHERE text='ЭСКИ2'", one=True)["status"] == "expired"
+    # учинчиси: мижоз тўлаган (тоза) — ташланади
+    A.db().execute("INSERT INTO tg_out(client_id,kind,phone,name,text,status,created_at) VALUES(?,'reminder','+998902223344','Тоза','ЭСКИ3','pending',?)", (ids["Тоза"], OLD))
+    A.db().commit(); A.set_settings(tgu_next_at="0")
+    A.process_tg_one(datetime.now())
+    assert A.q("SELECT status FROM tg_out WHERE text='ЭСКИ3'", one=True)["status"] == "expired"
+print("OK stale reminder refresh")
