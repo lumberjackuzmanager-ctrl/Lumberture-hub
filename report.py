@@ -389,6 +389,13 @@ def find_client(item):
             for r in A.q("SELECT * FROM clients WHERE active=1 AND phone<>'' ORDER BY sms_enabled DESC, COALESCE(c1_doc,1) DESC, id"):
                 if re.sub(r"\D", "", r["phone"])[-9:] == ph:
                     return r
+        if c is None:
+            # 17.12 (эгаси): Юрий 90 953-46-07 — рақами Telegram'да яширин, карточка таҳрирланганда боғланиш тозаланган.
+            # Шу одамга аввал мижоз номидан хабар юборганмиз (tg_out.out_peer) — ўша мижоз; боғланиш қайта ёзилади.
+            c = A.q("SELECT c.* FROM tg_out t JOIN clients c ON c.id=t.client_id WHERE t.out_peer=? AND t.status='sent' "
+                    "AND COALESCE(t.chat,'')='' AND c.active=1 ORDER BY t.id DESC LIMIT 1", (str(item["eid"]),), one=True)
+            if c is not None:
+                A.db().execute("UPDATE clients SET tg_user_id=?, tg_status='ok' WHERE id=?", (item["eid"], c["id"])); A.db().commit()
         return c
     t = item["title"].strip().casefold()
     for r in A.q("SELECT * FROM clients WHERE active=1 AND tg_chat<>''"):
