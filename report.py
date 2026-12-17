@@ -319,6 +319,7 @@ async def _scan(c, since_ts, seen, skip_users):
             elif d.is_user and x.date.timestamp() >= fresh and not _service(d.entity):
                 other = x.id                             # бошқа сўз, овоз, видео, расм — автожавоб учун (фақат шахсий чат)
         out.append(dict(key=key, user=d.is_user, eid=d.entity.id, phone=getattr(d.entity, "phone", "") or "",
+                        username=getattr(d.entity, "username", "") or "",
                         title=d.name or "", hit=hit, other=other, nk=nk, max_id=m.id))
     return out
 
@@ -389,11 +390,17 @@ def find_client(item):
             for r in A.q("SELECT * FROM clients WHERE active=1 AND phone<>'' ORDER BY sms_enabled DESC, COALESCE(c1_doc,1) DESC, id"):
                 if re.sub(r"\D", "", r["phone"])[-9:] == ph:
                     return r
+        un = (item.get("username") or "").lstrip("@").casefold()
+        if c is None and un:
+            # 17.12 (эгаси): Юрий — карточкада Telegram «@YriyEdzaev» (хабарлар username орқали кетади, рақами яширин)
+            for r in A.q("SELECT * FROM clients WHERE active=1 AND tg_chat LIKE '@%' ORDER BY sms_enabled DESC, COALESCE(c1_doc,1) DESC, id"):
+                if r["tg_chat"].strip().lstrip("@").casefold() == un:
+                    c = r
+                    break
         if c is None:
-            # 17.12 (эгаси): Юрий 90 953-46-07 — рақами Telegram'да яширин, карточка таҳрирланганда боғланиш тозаланган.
-            # Шу одамга аввал мижоз номидан хабар юборганмиз (tg_out.out_peer) — ўша мижоз; боғланиш қайта ёзилади.
+            # шу одамга аввал мижоз номидан хабар юборганмиз (tg_out.out_peer = унинг Telegram ID'си) — ўша мижоз
             c = A.q("SELECT c.* FROM tg_out t JOIN clients c ON c.id=t.client_id WHERE t.out_peer=? AND t.status='sent' "
-                    "AND COALESCE(t.chat,'')='' AND c.active=1 ORDER BY t.id DESC LIMIT 1", (str(item["eid"]),), one=True)
+                    "AND c.active=1 ORDER BY t.id DESC LIMIT 1", (str(item["eid"]),), one=True)
             if c is not None:
                 A.db().execute("UPDATE clients SET tg_user_id=?, tg_status='ok' WHERE id=?", (item["eid"], c["id"])); A.db().commit()
         return c
