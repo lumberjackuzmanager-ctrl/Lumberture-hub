@@ -14343,6 +14343,11 @@
   "ru": "Счета и виды оплаты",
   "uz": "Hisoblar va tölov turlari"
  },
+ "Считается автоматически по основной услуге": {
+  "en": "Calculated automatically from the main service",
+  "ru": "Считается автоматически по основной услуге",
+  "uz": "Asosiy xizmat böyiça avtomatik hisoblanadi"
+ },
  "Считается автоматически: раффикс + эксцентрики": {
   "en": "Calculated automatically: raffix + eccentrics",
   "ru": "Считается автоматически: раффикс + эксцентрики",

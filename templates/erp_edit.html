@@ -160,11 +160,13 @@ function addRow(l,after){l=l||{};var tr=document.createElement('tr');tr.dataset.
   if(l.note===PAIRNOTE)pairMark(tr);
   calc();return tr}
 // присадка (28.10): «Под раффикс» / «Под эксцентрики» — ҳар биттасига жуфт тарафи битта «Глухие отверстия» (алоҳида қатор, ўзи ҳисобланади)
-var PAIR={{ (pairs or {'src': {}, 'dst': {}})|tojson }},PAIRNOTE='ответная часть (авто)';
-function pairMark(tr){tr.dataset.auto='1';var q=tr.querySelector('[name=qty]');q.readOnly=true;q.title='Считается автоматически: раффикс + эксцентрики'}
+// евростяжка (18.12): «лицевая» → «торцевая» шунча дона; торцевая қўлда ёзилган бўлса — автомат қатор йўқ
+var PAIR={{ (pairs or {'src': {}, 'dst': {}, 'own': []})|tojson }},PAIRNOTE='ответная часть (авто)';PAIR.own=PAIR.own||[];
+function pairMark(tr){tr.dataset.auto='1';var q=tr.querySelector('[name=qty]');q.readOnly=true;q.title={{ _txs('Считается автоматически по основной услуге')|tojson }}}
 function pairSync(){var nt=document.querySelector('[name=note]');if(nt&&/^\s*Базис/.test(nt.value))return;   // Базис — тешиклар XML'дан, жуфти ўзида бор
   var need={},last={};tb.querySelectorAll('tr').forEach(function(tr){if(tr.dataset.auto==='1')return;var g=tr.querySelector('[name=good]').value,d=PAIR.src[g];if(!d)return;
     var q=num(tr.querySelector('[name=qty]').value);if(q>0){need[d]=(need[d]||0)+q;last[d]=tr}});
+  PAIR.own.forEach(function(g){if(!need[g])return;var man=false;tb.querySelectorAll('tr').forEach(function(tr){if(tr.dataset.auto!=='1'&&tr.querySelector('[name=good]').value===g)man=true});if(man)delete need[g]});
   var have={};tb.querySelectorAll('tr[data-auto="1"]').forEach(function(tr){var g=tr.querySelector('[name=good]').value;
     if(!need[g]||have[g]){tr.remove();return}have[g]=tr;var q=tr.querySelector('[name=qty]');if(num(q.value)!==need[g])q.value=A0(need[g])});
   Object.keys(need).forEach(function(g){if(have[g]||!PAIR.dst[g])return;var x=PAIR.dst[g];

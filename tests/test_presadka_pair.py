@@ -11,12 +11,15 @@ with A.app.app_context():
                                       ("e1", "Услуга сверления Под эксцентрики", "cP", 0, "cat"), ("e2", "Услуга сверления Под эксцентрики (D25мм)", "cP", 0, "cat"),
                                       ("r1", "Услуга сверления Под раффикс", "cP", 0, "cat"), ("p1", "Услуга сверления Под петли (35мм)", "cP", 0, "cat"),
                                       ("F9", "9 Присадка", "0", 1, "1c"), ("G9", "Услуга сверления Глухие отверстия (разного диаметра)", "F9", 0, "1c"),
-                                      ("E9", "Услуга сверления Под эксцентрики", "F9", 0, "1c")):
+                                      ("E9", "Услуга сверления Под эксцентрики", "F9", 0, "1c"),
+                                      ("u1", "Услуга сверления Евростяжка (лицевая 5*7)", "cP", 0, "cat"),
+                                      ("u2", "Услуга сверления Евростяжка (торцевая 7*4,5)", "cP", 0, "cat")):
         con.execute("INSERT INTO erp_goods(ext,code,name,unit,cur,price,price_in,parent,folder,deleted,lc,src) VALUES(?,?,?,'шт',1,750,0,?,?,0,'',?)",
                     (ext, ext, name, par, fold, src))
     con.commit()
     pr = erp.presadka_pairs(con)
-    assert pr["src"] == {"e1": "g1", "r1": "g1", "E9": "G9"}, pr["src"]
+    assert pr["src"] == {"e1": "g1", "r1": "g1", "E9": "G9", "u1": "u2"}, pr["src"]     # 18.12: евростяжка лицевая → торцевая
+    assert pr["own"] == ["u2"] and pr["dst"]["u2"]["name"].endswith("(торцевая 7*4,5)"), pr
     assert pr["dst"]["g1"]["price"] == 750 and pr["dst"]["g1"]["name"].startswith("Услуга сверления Глухие")
 c = A.app.test_client()
 with c.session_transaction() as s: s["csrf"] = "t"

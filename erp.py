@@ -1329,6 +1329,8 @@ def urgent_map(con):
 PAIR_SRC = re.compile(r"под\s+раф+икс|под\s+эксцентрик", re.I)     # «D25» (дюбелли) — ўз хизмати ичида, жуфти йўқ
 PAIR_D25 = re.compile(r"d\s*25", re.I)
 PAIR_DST = re.compile(r"глух", re.I)
+EURO_SRC = re.compile(r"евростяжк\w*.*лицев", re.I)                # 18.12 (эгаси): евростяжка лицевая → торцевая (шунча дона)
+EURO_DST = re.compile(r"евростяжк\w*.*торц", re.I)
 
 
 def presadka_pairs(con):
@@ -1338,16 +1340,24 @@ def presadka_pairs(con):
     for r in con.execute("SELECT ext, name, parent, unit, cur, price, COALESCE(disc,0) disc FROM erp_goods "
                          "WHERE folder=0 AND deleted=0 AND name LIKE '%сверлен%'"):
         by[r["parent"] or ""].append(r)
-    src, dst = {}, {}
+    src, dst, own = {}, {}, []
+    def _d(g):
+        return dict(ext=g["ext"], name=g["name"], unit=g["unit"] or "", cur=g["cur"], price=g["price"] or 0, disc=bool(g["disc"]))
     for par, rows in by.items():
         g = next((r for r in rows if PAIR_DST.search(r["name"] or "")), None)
-        if not g:
-            continue
-        for r in rows:
-            if PAIR_SRC.search(r["name"] or "") and not PAIR_D25.search(r["name"] or ""):
-                src[r["ext"]] = g["ext"]
-                dst[g["ext"]] = dict(ext=g["ext"], name=g["name"], unit=g["unit"] or "", cur=g["cur"], price=g["price"] or 0, disc=bool(g["disc"]))
-    return dict(src=src, dst=dst)
+        if g:
+            for r in rows:
+                if PAIR_SRC.search(r["name"] or "") and not PAIR_D25.search(r["name"] or ""):
+                    src[r["ext"]] = g["ext"]
+                    dst[g["ext"]] = _d(g)
+        e = next((r for r in rows if EURO_DST.search(r["name"] or "")), None)
+        if e:
+            for r in rows:
+                if EURO_SRC.search(r["name"] or ""):
+                    src[r["ext"]] = e["ext"]
+                    dst[e["ext"]] = _d(e)
+                    own.append(e["ext"])      # торцевая қўлда ёзилган бўлса — автомат қатор қўшилмайди (иккита бўлиб қолмасин)
+    return dict(src=src, dst=dst, own=own)
 
 
 def resp_info(con, key):
