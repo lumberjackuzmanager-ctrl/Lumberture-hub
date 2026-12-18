@@ -51,7 +51,7 @@
   .cmp table{width:100%}.cmp th,.cmp td{padding:1px 5px}.cmp .sign{margin-top:10px}
   @media print{.bar{display:none}body,body.scr{padding:0;background:#fff}@page{size:A4;margin:0}.page{box-shadow:none;margin:0}.page.used:before,.page.used:after{display:none}
     .sheet.edit{outline:none}.rowx{display:none!important}}
-</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=1"></script></head><body>
+</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=3"></script></head><body>
 <div class="bar">
   <a href="?form=usd" class="{{ 'on' if form=='usd' }}">{{ _txs('Накладная ($)') }}</a>
   <a href="?form=uzs" class="{{ 'on' if form=='uzs' }}">{{ _txs('Накладная (сум)') }}</a>

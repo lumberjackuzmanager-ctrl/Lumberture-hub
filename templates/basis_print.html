@@ -24,7 +24,7 @@
   .bar a,.bar button{font:13px Arial;padding:6px 12px;border:1px solid #888;background:#f4f4f4;border-radius:5px;color:#000;text-decoration:none;cursor:pointer}
   .bar a.on{background:#ddd;font-weight:bold}
   @media print{.bar{display:none}body{padding:0;background:#fff}@page{size:A4;margin:0}.page{box-shadow:none;margin:0;break-after:page}.page:last-child{break-after:auto}}
-</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=1"></script></head><body>
+</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=3"></script></head><body>
 <div class="bar">
   <a href="{{ p.back }}">← К проекту</a>
   <button onclick="window.print()">Печать</button>

@@ -18,7 +18,7 @@
   .bar a,.bar button{font:13px Arial;padding:6px 12px;border:1px solid #888;background:#f4f4f4;border-radius:5px;color:#000;text-decoration:none;cursor:pointer}
   .bar a.on{background:#2f5d50;color:#fff;border-color:#2f5d50}
   @media print{.bar{display:none}body{padding:0}@page{size:A4;margin:12mm}}
-</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=1"></script></head><body>
+</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=3"></script></head><body>
 <div class="bar">
   {% for k in ('perm', 'bez', 'full') %}<a href="?form={{ k }}" class="{{ 'on' if form==k }}">{{ titles[k] }}</a>{% endfor %}
   <button onclick="window.print()">Печать</button>

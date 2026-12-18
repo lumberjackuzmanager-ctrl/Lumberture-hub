@@ -22,7 +22,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
 <script src="{{ url_for('static', filename='lbpick.js') }}?v=2"></script>
 <script>if(window.parent!==window)document.documentElement.classList.add('inframe');</script><style>html.inframe .top{display:none}html.inframe main{padding-top:8px}</style>
 <script>window.LBDL={save:{{ _txs("Сохранить")|tojson }},title:{{ _txs("Сохранить файл")|tojson }},nopick:{{ _txs("Файл сохранится в папку «Загрузки». Чтобы выбирать папку, обновите ярлык платформы на этом компьютере.")|tojson }},cancel:{{ _txs("Отмена")|tojson }},dl:{{ _txs("В «Загрузки»")|tojson }},pick:{{ _txs("Выбрать папку и сохранить")|tojson }},saved:{{ _txs("Сохранено в «Загрузки»: ")|tojson }},done:{{ _txs("Сохранено: ")|tojson }}};</script><script src="{{ url_for('static', filename='lbdl.js') }}?v=1"></script>
-<script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=2"></script>
+<script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=3"></script>
 </head><body>
 {% macro ico(n) -%}<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ {
  'home': '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',

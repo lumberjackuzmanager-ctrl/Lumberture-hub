@@ -7,11 +7,11 @@
   var lang = (document.documentElement.lang || 'ru').slice(0, 2);
   var T = {
     ru: {title: 'Печать', printer: 'Принтер', pages: 'Страницы', all: 'Все', range: 'Выбрать', copies: 'Копии', print: 'Печать', pdf: 'Скачать PDF',
-         cancel: 'Отмена', prep: 'Готовим документ…', sending: 'Отправляем на принтер…', done: 'Отправлено на принтер', of: 'Листов:', noprn: 'Принтеры не найдены — можно скачать PDF', err: 'Не получилось', browser: 'Печать через браузер', hint: 'например: 1-3, 5'},
+         cancel: 'Отмена', prep: 'Готовим документ…', sending: 'Отправляем на принтер…', done: 'Отправлено на принтер', of: 'Листов:', noprn: 'Принтеры не найдены — можно скачать PDF', err: 'Не получилось', browser: 'Печать через браузер', hint: 'например: 1-3, 5', local: 'Принтер этого компьютера…'},
     uz: {title: 'Çop etiş', printer: 'Printer', pages: 'Sahifalar', all: 'Hammasi', range: 'Tanlaş', copies: 'Nusxa', print: 'Çop etiş', pdf: 'PDF yuklab oliş',
-         cancel: 'Bekor qiliş', prep: 'Hujjat tayyorlanmoqda…', sending: 'Printerga yuborilmoqda…', done: 'Printerga yuborildi', of: 'Varaq:', noprn: 'Printer topilmadi — PDF yuklab oliş mumkin', err: 'Bölmadi', browser: 'Brauzer orqali çop etiş', hint: 'masalan: 1-3, 5'},
+         cancel: 'Bekor qiliş', prep: 'Hujjat tayyorlanmoqda…', sending: 'Printerga yuborilmoqda…', done: 'Printerga yuborildi', of: 'Varaq:', noprn: 'Printer topilmadi — PDF yuklab oliş mumkin', err: 'Bölmadi', browser: 'Brauzer orqali çop etiş', hint: 'masalan: 1-3, 5', local: 'Şu kompyuter printeri…'},
     en: {title: 'Print', printer: 'Printer', pages: 'Pages', all: 'All', range: 'Custom', copies: 'Copies', print: 'Print', pdf: 'Download PDF',
-         cancel: 'Cancel', prep: 'Preparing document…', sending: 'Sending to printer…', done: 'Sent to printer', of: 'Sheets:', noprn: 'No printers found — you can download the PDF', err: 'Failed', browser: 'Print via browser', hint: 'e.g. 1-3, 5'}
+         cancel: 'Cancel', prep: 'Preparing document…', sending: 'Sending to printer…', done: 'Sent to printer', of: 'Sheets:', noprn: 'No printers found — you can download the PDF', err: 'Failed', browser: 'Print via browser', hint: 'e.g. 1-3, 5', local: 'This computer\'s printer…'}
   };
   T = T[lang] || T.ru;
   var nativePrint = window.print.bind(window);
@@ -57,6 +57,7 @@
   }
 
   var open = false;
+  var LOCAL = '__local__';
   LB.print = function (url) {
     if (open) return; open = true;
     if (!document.getElementById('lbprcss')) { var st = document.createElement('style'); st.id = 'lbprcss'; st.textContent = css; document.head.appendChild(st); }
@@ -94,16 +95,20 @@
       for (var i = 1; i <= j.pages; i++) { var im = new Image(); im.loading = 'lazy'; im.src = '/api/print/' + j.id + '/p/' + i + '.png'; im.alt = ''; pv.appendChild(im); }
       var dl = $('.dl'); dl.href = '/api/print/' + j.id + '.pdf?dl=1'; dl.style.pointerEvents = ''; dl.style.opacity = '';
       var sel = $('.prn');
+      var last = ''; try { last = localStorage.getItem('lb_printer') || ''; } catch (e) {}
       if (j.can_print) {
-        var last = ''; try { last = localStorage.getItem('lb_printer') || ''; } catch (e) {}
         j.printers.forEach(function (p) { var op = document.createElement('option'); op.value = op.textContent = p; if (p === (j.printers.indexOf(last) >= 0 ? last : j.default)) op.selected = true; sel.appendChild(op); });
-        sel.disabled = false; $('.go').disabled = false; $('.go').focus();
-      } else { var op = document.createElement('option'); op.textContent = '—'; sel.appendChild(op); status(T.noprn); }
+      }
+      // 18.12: рўйхатдаги принтерлар — сервер (кассир компьютери)ники; бошқа компьютер ўз принтерига — браузер орқали
+      var lo = document.createElement('option'); lo.value = LOCAL; lo.textContent = T.local; if (last === LOCAL || !j.can_print) lo.selected = true; sel.appendChild(lo);
+      sel.disabled = false; $('.go').disabled = false; $('.go').focus();
+      if (!j.can_print) status(T.noprn);
     }).catch(function (e) { $('.pv').innerHTML = '<div class="ld">' + T.err + '</div>'; status(T.err + ': ' + e.message, 'er'); });
     $('.go').onclick = function () {
       if (!job) return;
       var b = this; b.disabled = true; status(T.sending);
       var pr = $('.prn').value; try { localStorage.setItem('lb_printer', pr); } catch (e) {}
+      if (pr === LOCAL) { b.disabled = false; status(''); $('.nat').onclick(); return; }
       post('/api/print/send', {id: job.id, printer: pr, copies: $('.cp').value, pages: mode === 'r' ? $('.rng').value : ''})
         .then(function () { status(T.done, 'ok'); setTimeout(close, 900); })
         .catch(function (e) { status(T.err + ': ' + e.message, 'er'); b.disabled = false; });

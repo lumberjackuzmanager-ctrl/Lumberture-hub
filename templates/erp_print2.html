@@ -25,7 +25,7 @@
   .bar{margin:0 auto 14px;width:210mm;max-width:100%;display:flex;gap:8px;flex-wrap:wrap}
   .bar a,.bar button{font:13px Arial;padding:6px 12px;border:1px solid #888;background:#f4f4f4;border-radius:5px;color:#000;text-decoration:none;cursor:pointer}
   @media print{.bar{display:none}body{padding:0;background:#fff}@page{size:A4;margin:0}.page{box-shadow:none;margin:0}}
-</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=1"></script></head><body>
+</style><script>window.LBCSRF={{ csrf_token()|tojson }};</script><script src="{{ url_for('static', filename='lbprint.js') }}?v=3"></script></head><body>
 <div class="bar">
   <button onclick="window.print()">Печать</button>
   <a href="{{ p.back }}">← К документу</a>
