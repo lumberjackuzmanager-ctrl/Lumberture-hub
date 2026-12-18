@@ -2119,7 +2119,12 @@ def kusok_desc(k):
 
 
 def _kus_gid(con, good):
+    """Фақат «Остатки (кусок)» папкасидаги кв.м товар (ЛМДФ кусок, ЛДСП кусок…). 18.12 (эгаси): аввал 1С'дан келган ҳар қандай
+    товар (бутун лист ҳам) кусок деб олинарди — приход листлари кусок омборига тушиб, сотилганда изоҳга «Гомель · РайГаз» ёзиларди."""
     if not (good or "").startswith("ci") or not good[2:].isdigit():
+        return None
+    import erp as _E
+    if good not in _E._kusok_goods(con):
         return None
     r = con.execute("SELECT skey FROM cat_items WHERE id=?", (int(good[2:]),)).fetchone()
     return r["skey"][4:] if r and (r["skey"] or "").startswith("c1g:") else None

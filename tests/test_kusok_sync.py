@@ -82,3 +82,21 @@ tok(); c.post(f"/erp/doc/{did}/status", data=dict(csrf="t", act="unpost"))
 with A.app.app_context():
     assert A.q("SELECT status FROM raspil_kusok WHERE src=?", (f"pf:{did}:1",), one=True)[0] == "del"
 print("KUSOK 2WAY OK")
+# 18.12 (эгаси): бутун лист (1С'дан келган, «Остатки» папкасида эмас) — кусок эмас: приходи кусок омборига тушмайди, изоҳга «· РайГаз» ёзилмайди
+with A.app.test_request_context():
+    from flask import session; session["uid"] = 1
+    con = A.db()
+    con.execute("INSERT INTO cat_nodes(id,name,parent,deleted,skey) VALUES(910,'ЛМДФ Эконом Стандарт',0,0,'c1g:R2')")
+    con.execute("INSERT INTO cat_items(id,node,name,unit,cur,price,svc,kind,deleted,skey) VALUES(911,910,'ЛМДФ Жемчуг гладкий 5,0325 (n)','лист',2,48,0,'good',0,'c1g:2JN')")
+    con.execute("INSERT INTO erp_goods(ext,code,name,unit,cur,price,parent,folder,deleted,lc,src,cat,cvis) VALUES('ci911','ci911','ЛМДФ Жемчуг гладкий','лист',2,48,'',0,0,' лмдф жемчуг ','cat','good',1)")
+    con.commit(); erp._kg["at"] = 0
+    assert P._kus_gid(con, "ci911") is None and P._kus_gid(con, "ci901") == "G1"
+    did = erp.save_doc2(con, "receipt", None, dict(client="S1", rate="12000", date=today, lines=[dict(good="ci911", qty="9", price="40", note="Гомель")]), post=True)
+    con.commit()
+    assert not A.q("SELECT 1 FROM raspil_kusok WHERE src LIKE ?", (f"pf:{did}:%",), one=True)
+tok(); r = c.post("/erp/sale/new", data={"csrf": "t", "act": "post", "client": "C1", "nal": "1", "date": today, "rate": "12000",
+                                         "good": ["ci911"], "qty": ["8"], "price": ["48"], "lnote": [""]}); assert r.status_code == 302
+with A.app.app_context():
+    nt = A.q("SELECT l.note FROM erp_lines l JOIN erp_docs d ON d.id=l.doc_id WHERE l.good='ci911' AND d.kind='sale' ORDER BY d.id DESC", one=True)[0]
+    assert (nt or "") == "", nt
+print("KUSOK NOT SHEET OK")
