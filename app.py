@@ -627,7 +627,7 @@ def _idle_logout():
     if last and t - last > limit:
         session.clear(); g.pop("user", None)
         flash(f"Сеанс завершён после {limit // 60} мин. бездействия — войдите снова", "warn")
-        return redirect(url_for("login", next=request.path if request.method == "GET" else None))
+        return redirect(url_for("login", next=_next_path() if request.method == "GET" else None))
     if t - last > 15:
         session["seen"] = t
     return None
@@ -650,11 +650,15 @@ def _security_headers(resp):
     except Exception:
         return resp
 
+def _next_path():
+    """Киргандан кейин қайтиш манзили — сўров параметрлари билан (масалан, ҳисобот ?days=353 йўқолмасин)."""
+    return request.full_path.rstrip("?") if request.query_string else request.path
+
 def login_required(f):
     @wraps(f)
     def w(*a, **k):
         if not current_user():
-            return redirect(url_for("login", next=request.path))
+            return redirect(url_for("login", next=_next_path()))
         return f(*a, **k)
     return w
 
@@ -663,7 +667,7 @@ def admin_required(f):
     def w(*a, **k):
         u = current_user()
         if not u:
-            return redirect(url_for("login", next=request.path))
+            return redirect(url_for("login", next=_next_path()))
         if u["role"] != "admin":
             abort(403)
         return f(*a, **k)
