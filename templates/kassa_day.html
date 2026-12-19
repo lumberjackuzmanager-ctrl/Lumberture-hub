@@ -14,7 +14,7 @@
 </div>
 {% macro nt(c, cur) %}{% if c %}{{ c['note_' ~ cur] or '' }}{% endif %}{% endmacro %}
 {% macro v(c, cur) %}{% if c %}{{ c['expr_' ~ cur] or (c[cur]|kin if c[cur] else '') }}{% endif %}{% endmacro %}
-{% if kclosed %}<div class="flash error">🔒 {{ kclosed_text }}</div><style>@media(max-width:900px){.kacc{grid-template-columns:1fr!important}}#kform input,#kform textarea{pointer-events:none;background:transparent}#kform .btnrow{display:none}</style>{% endif %}
+{% if kclosed %}<div class="flash error">🔒 {{ kclosed_text }}</div><style>@media(max-width:900px){.kacc{grid-template-columns:1fr!important}}#kform input,#kform textarea{pointer-events:none;background:transparent}#kform input.knote{pointer-events:auto;cursor:help}#kform .btnrow{display:none}</style>{% endif %}
 <form method="post" action="{{ url_for('kassa_day_save') }}" id="kform" autocomplete="off"{% if kclosed %} data-closed="1"{% endif %}>{{ csrf() }}<input type="hidden" name="ver" value="{{ kver }}">
 <input type="hidden" name="ym" value="{{ ym }}"><input type="hidden" name="d" value="{{ d }}">
 {% macro ncn(k, i, cur) %}{% set x = ncm.get((k, i)) %}{% if x and x[0 if cur == 'uzs' else 1] %}<div class="small kncn" data-u="{{ x[0] }}" data-d="{{ x[1] }}" title="{{ _txs('Картадан тўланган — пастдаги «Картадан / банкдан тўловлар»да ёзилган. Нақд катакка қайта ёзманг.') }}"><span class="tag">{{ _txs('Карта') }}</span> {{ x[0]|som if cur == 'uzs' else x[1]|usd }}</div>{% endif %}{% endmacro %}
@@ -197,7 +197,13 @@
         document.body.appendChild(tip);var r=i.getBoundingClientRect();lbPlace(tip,r.right+4,r.top)});
       i.addEventListener('mouseleave',function(){if(tip){tip.remove();tip=null}})});
     function close(){if(pop){pop.remove();pop=null}}
-    function open(i){close();if(tip){tip.remove();tip=null}var h=hid(i);pop=document.createElement('div');pop.id='knpop';
+    var ro=form.dataset.closed==='1';
+    if(ro)form.querySelectorAll('input:not([type=hidden]),textarea').forEach(function(x){x.readOnly=true});
+    function open(i){close();if(tip){tip.remove();tip=null}var h=hid(i);
+      if(ro){if(!h.value.trim())return;pop=document.createElement('div');pop.id='knpop';
+        pop.innerHTML='<div class="small muted">'+{{ _txs('Изоҳ (примечание)')|tojson }}+'</div><div style="white-space:pre-wrap;max-width:320px"></div>';
+        pop.lastChild.textContent=h.value;document.body.appendChild(pop);var rr=i.getBoundingClientRect();lbPlace(pop,rr.left,rr.bottom+4);return}
+      pop=document.createElement('div');pop.id='knpop';
       pop.innerHTML='<div class="small muted">Изоҳ (примечание)</div><textarea></textarea><div class="r"><button type="button" class="btn sm" data-a="del">Ўчириш</button><button type="button" class="btn sm primary" data-a="ok">OK</button></div>';
       document.body.appendChild(pop);var r=i.getBoundingClientRect();lbPlace(pop,r.left,r.bottom+4);
       var ta=pop.querySelector('textarea');ta.value=h.value;ta.focus();
