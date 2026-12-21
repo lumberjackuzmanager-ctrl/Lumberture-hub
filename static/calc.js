@@ -114,8 +114,14 @@
     document.body.appendChild(box);
     disp = box.querySelector('.lbd'); disp.innerHTML = '<div class="lbh"></div><div class="lbm"></div>'; hist = ''; show();
     var r = el.getBoundingClientRect(), w = 230;
-    box.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + window.scrollX)) + 'px';
-    box.style.top = (r.bottom + window.scrollY + 2) + 'px';
+    if (window.lbPlace) {          // «Катта шрифт» (body zoom) бўлса ҳам катак тагига тушсин (21.12)
+      lbPlace(box, r.left, r.bottom + 2);
+      var bh = box.getBoundingClientRect().height;
+      if (r.bottom + 2 + bh > window.innerHeight - 6 && r.top - bh - 2 > 6) lbPlace(box, r.left, r.top - bh - 2);   // пастда жой йўқ — тепага
+    } else {
+      box.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + window.scrollX)) + 'px';
+      box.style.top = (r.bottom + window.scrollY + 2) + 'px';
+    }
     box.addEventListener('mousedown', function (e) { e.preventDefault(); });
     box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) press(b.dataset.k); });
   }
