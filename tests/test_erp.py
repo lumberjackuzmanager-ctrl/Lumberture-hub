@@ -551,8 +551,14 @@ h = c.get(f"/erp/doc/{mid}").get_data(as_text=True); assert "Нусха олиш
 # Возврат: минус сонлар, асл курс, ҳавола
 with A.app.app_context():
     A.db().execute("UPDATE erp_docs SET rate=12500 WHERE id=?", (mid,)); A.db().commit()
+    _md = A.q("SELECT date FROM erp_docs WHERE id=?", (mid,), one=True)["date"]
+    A.db().execute("UPDATE erp_docs SET date=? WHERE id=?", ((date.today() - timedelta(days=3)).isoformat(), mid)); A.db().commit()
 h = c.get(f"/erp/sale/new?ret={mid}").get_data(as_text=True)
 assert "Возврат по накладной №" in h and '"qty": "-2"' in h and 'value="12500"' in h, h[h.find('INIT'):][:300]
+# 21.12 (эгаси): возврат қайтарилган кун санаси билан, курс — асл накладнойдан
+assert f'value="{date.today().isoformat()}"' in h, "возврат санаси бугун бўлиши керак"
+with A.app.app_context():
+    A.db().execute("UPDATE erp_docs SET date=? WHERE id=?", (_md, mid)); A.db().commit()
 rf = dict(mf, ref_doc=str(mid), qty=["-1"], pay_usd="", note="Возврат")
 tok(); r = c.post("/erp/sale/new", data=dict(rf, qty=["-3"])); assert "кўпи билан 2" in r.get_data(as_text=True)
 tok(); r = c.post("/erp/sale/new", data=dict(rf, qty=["1"])); assert "минус бўлиши керак" in r.get_data(as_text=True)

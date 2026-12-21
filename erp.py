@@ -2667,9 +2667,7 @@ def register(app_module):
                               var=l["variant"] or ""))             # возврат — скидкали нархда; нусха — асл нарх (скидка % билан)
         if ret and not lines:
             return None
-        dd = date.today()
-        if ret and not A.is_closed(sd["date"]):
-            dd = A.parse_date(sd["date"]) or dd
+        dd = date.today()       # возврат — қайтарилган кун санаси билан (тартиб рақами бузилмасин); курс эса асл накладнойдан
         rt = sd["rate"] if ret else day_rate()[0]
         sdd = A.parse_date(sd["date"])
         note = (f"Возврат по накладной № {sd['no']} от {sdd:%d.%m.%Y}" if ret else (sd["note"] or ""))
