@@ -297,9 +297,19 @@ def _kb_base(rw):
         kb = STAFF_KB                                    # «📐 Крой қилдим» олиб ташланди (эгаси: керак эмас)
     else:
         kb = MAIN_KB
+    if kb in (KROY_KB, STAFF_KB) and staff_mach(rw):     # кройчи/staff'га платформада станок очилган бўлса — «🔄 Станок» (эгаси, 22.12)
+        kb = dict(kb, keyboard=kb["keyboard"] + [[{"text": B_SWITCH}]])
     if is_owner(rw):                                      # шерик ҳам ишчи/менежер бўлса — ҳисобот тугмаси қўшилади
         kb = dict(kb, keyboard=kb["keyboard"] + [[{"text": B_OWN}]])
     return kb
+
+
+def staff_mach(rw):
+    """staff/кройчига платформада аниқ станок рухсати берилганми (масалан, кромка ва арра — ёрдамчи)."""
+    try:
+        return bool(rw and P.perms_of(rw))
+    except Exception:
+        return False
 B_PICK = "🚚 Олиб келиш"
 B_ORDER = "🚚 Заказ"
 B_RECV = "📥 Қабул"
@@ -1272,6 +1282,12 @@ def on_message(msg):
         return
     if rw["role"] == "staff" and kp_ and kp_["state"] in ("ksize", "kcolor", "kowner", "kpick", "wnote") and text and text not in (B_IN, B_END, B_SAL, B_TODAY):
         rw = dict(rw, role="raspil_kus")                  # кусок жараёни давом этяпти — умумий ишловчига ўтади
+    if rw["role"] == "staff" and text == B_SWITCH and staff_mach(rw):
+        send(chat, "🔄 Нима қиласиз?", switch_kb(rw))
+        return
+    if rw["role"] == "staff" and text == B_END and staff_mach(rw) and P.open_crews(kw=rw.get("kw_id"), rw=rw["id"], at=msg_at(msg)):
+        send(chat, P.end_crew(rw, msg_at(msg)), kb_for(rw))     # станокда ёрдамчи бўлса — сменадан ҳам чиқади
+        return
     if rw["role"] == "staff":
         if text == B_END:
             r = P.att_out(rw.get("kw_id"), at=msg_at(msg))

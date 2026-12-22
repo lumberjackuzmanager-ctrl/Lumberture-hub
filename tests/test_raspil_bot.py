@@ -271,6 +271,19 @@ with A.app.app_context():
     km = lambda **k: dict(msg(**k), **{"from": {"id": 7774}, "chat": {"id": 7774, "type": "private"}})
     B.handle_update({"message": km(text=B.B_IN)}); assert not any(B.B_KROY == b["text"] for r in last()["reply_markup"]["keyboard"] for b in r), last()
     B.handle_update({"message": km(text=B.B_KROY)}); assert "Накладной рақами" not in (last().get("text") or "")      # ботда крой йўқ
+    # 22.12 (эгаси): кройчига кромка ва аррада ёрдамчи очилса — «🔄 Станок» тугмаси чиқади ва ишлайди
+    _kbt = lambda: [b["text"] for r in last()["reply_markup"]["keyboard"] for b in r]
+    B.handle_update({"message": km(text=B.B_TODAY)}); assert B.B_SWITCH not in _kbt(), _kbt()
+    A.db().execute("UPDATE ready_workers SET perms=? WHERE id=9904", (json.dumps(["kromka:hp", "arra:hp"]),)); A.db().commit()
+    B.handle_update({"message": km(text=B.B_TODAY)}); assert B.B_SWITCH in _kbt(), _kbt()
+    B.handle_update({"message": km(text=B.B_SWITCH)}); _sk = kb_data(last()); assert "sw:m:kromka" in _sk and "sw:m:arra" in _sk and "sw:m:pris" not in _sk, _sk
+    _rN = dict(A.q("SELECT * FROM ready_workers WHERE id=9904", one=True))
+    rt, rk = B.role_kb("kromka", _rN); assert "jr:kromka:hp" in json.dumps(rk) and "jr:kromka:op" not in json.dumps(rk)
+    ok, tx = P.join_crew(_rN, "kromka", "hp"); assert ok, tx
+    B.handle_update({"message": km(text=B.B_END)}); assert "иш тугади" in last()["text"], last()["text"]
+    assert not P.open_crews(kw=O, rw=9904), "ёрдамчи сменадан чиқиши керак"
+    A.db().execute("UPDATE ready_workers SET perms=NULL WHERE id=9904"); A.db().commit()
+    print("KROY SWITCH OK")
     A.set_settings(kroy_from="2099-01")                     # 1.11: ноябрдан стандарт kroy_from=2026-11 — синов ойи шарти аввал қўйилади
     _kid = P.kroy_add(dict(id=9904, kw_id=O), "6262", 11.592, 2.898)                                   # эски (бот) ёзуви — ҳисобда қолади
     A.set_settings(kroy_rate_main="20000", kroy_rate_hdf="5000", kroy_from="2099-01")
